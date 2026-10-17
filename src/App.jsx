@@ -327,6 +327,8 @@ function App() {
     // Scroll-driven hero state
     const heroRef = useRef(null);
     const [heroActiveSlide, setHeroActiveSlide] = useState(0);
+    // Navbar: sayfa kaydırılınca küçülüp buzlu cama dönüşür
+    const [isNavScrolled, setIsNavScrolled] = useState(false);
     
     // AI Chatbot State'i
     const [isChatbotOpen, setIsChatbotOpen] = useState(false);
@@ -443,7 +445,6 @@ function App() {
         setAppliedCouponCode("");
     }, [cartItems]);
 
-    // Yatay scroll ile active slide hesaplama
     useEffect(() => {
         let ticking = false;
 
@@ -452,17 +453,20 @@ function App() {
             const section = heroRef.current;
             if (!section) return;
 
-            const media = section.querySelector('.hero-scroll-media');
-            if (!media) return;
-
-            const scrollLeft = media.scrollLeft;
-            const slideWidth = media.clientWidth || 1;
-            const progress = Math.min(1, Math.max(0, scrollLeft / (slideWidth * 2))); // 3 slide olduğu için 2 aralık
+            const rect = section.getBoundingClientRect();
+            const viewportHeight = window.innerHeight || 1;
+            const scrollDistance = Math.max(1, section.offsetHeight - viewportHeight);
+            const progress = Math.min(1, Math.max(0, -rect.top / scrollDistance));
             const nextSlide = Math.min(2, Math.floor(progress * 3 + 0.05));
 
             setHeroActiveSlide((current) => current === nextSlide ? current : nextSlide);
         };
 
+        // ÖNEMLİ: Ham 'scroll' eventi saniyede onlarca kez ateşlenebiliyor;
+        // her seferinde getBoundingClientRect/offsetHeight çağırmak tarayıcıya
+        // sayfa düzenini yeniden hesaplattırıyor (layout reflow) ve özellikle
+        // mobilde donmaya (jank) yol açıyordu. requestAnimationFrame ile bu
+        // hesaplamayı frame başına en fazla 1 kere çalışacak şekilde sınırlıyoruz.
         const handleHeroScroll = () => {
             if (!ticking) {
                 ticking = true;
@@ -470,68 +474,15 @@ function App() {
             }
         };
 
-        const media = heroRef.current?.querySelector('.hero-scroll-media');
-        if (media) {
-            media.addEventListener('scroll', handleHeroScroll, { passive: true });
-        }
-
-        // Masaüstünde normal fare tekerleği dikey hareket üretir, yatay değil.
-        // Bu yüzden touchpad/dokunmatik olmayan kullanıcılar hero'yu hiç
-        // kaydıramaz. Dikey tekerlek hareketini yatay kaydırmaya çeviriyoruz.
-        const handleWheel = (e) => {
-            if (!media) return;
-            // Kullanıcı zaten yatay kaydırıyorsa (trackpad/shift+wheel) müdahale etme
-            if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
-
-            const atStart = media.scrollLeft <= 0;
-            const atEnd = media.scrollLeft >= media.scrollWidth - media.clientWidth - 1;
-
-            // Sadece hero içinde daha kaydırılacak yer varsa sayfa scroll'unu
-            // engelle; baştaysa yukarı, sondaysa aşağı normal sayfa scroll'una
-            // izin ver (kullanıcı hero'dan çıkıp devam edebilsin).
-            if ((e.deltaY < 0 && atStart) || (e.deltaY > 0 && atEnd)) {
-                return;
-            }
-
-            e.preventDefault();
-            media.scrollLeft += e.deltaY;
-        };
-        heroRef.current?.addEventListener('wheel', handleWheel, { passive: false });
-
+        window.addEventListener("scroll", handleHeroScroll, { passive: true });
+        window.addEventListener("resize", handleHeroScroll);
         computeHeroSlide();
 
         return () => {
-            if (media) {
-                media.removeEventListener('scroll', handleHeroScroll);
-            }
-            heroRef.current?.removeEventListener('wheel', handleWheel);
+            window.removeEventListener("scroll", handleHeroScroll);
+            window.removeEventListener("resize", handleHeroScroll);
         };
     }, [products.length]);
-
-    const goToHeroSlide = (index) => {
-        const media = heroRef.current?.querySelector('.hero-scroll-media');
-        if (!media) return;
-        const slideWidth = media.clientWidth;
-        const targetLeft = slideWidth * index;
-        const startLeft = media.scrollLeft;
-        const distance = targetLeft - startLeft;
-        const duration = 180; // ms — kısa ve hızlı geçiş
-        let startTime = null;
-
-        const easeOutQuad = (t) => t * (2 - t);
-
-        const step = (timestamp) => {
-            if (startTime === null) startTime = timestamp;
-            const elapsed = timestamp - startTime;
-            const progress = Math.min(1, elapsed / duration);
-            media.scrollLeft = startLeft + distance * easeOutQuad(progress);
-            if (progress < 1) {
-                requestAnimationFrame(step);
-            }
-        };
-
-        requestAnimationFrame(step);
-    };
 
     useEffect(() => {
         const preventInstallPrompt = (e) => {
@@ -677,6 +628,28 @@ function App() {
     useEffect(() => {
         localStorage.setItem("alicciCartItems", JSON.stringify(cartItems));
     }, [cartItems]);
+
+    // NAVBAR SCROLL EFEKTİ
+    // Her scroll olayında değil, frame başına en fazla 1 kez çalışır ve
+    // state sadece eşik aşıldığında değişir (gereksiz render yok).
+    // 24px'te "scrolled", 8px'in altında tekrar normal: titreme (flicker) olmaz.
+    useEffect(() => {
+        let ticking = false;
+        const update = () => {
+            ticking = false;
+            const y = window.scrollY || document.documentElement.scrollTop || 0;
+            setIsNavScrolled((prev) => (prev ? y > 8 : y > 24));
+        };
+        const onScroll = () => {
+            if (!ticking) {
+                ticking = true;
+                window.requestAnimationFrame(update);
+            }
+        };
+        window.addEventListener("scroll", onScroll, { passive: true });
+        update();
+        return () => window.removeEventListener("scroll", onScroll);
+    }, []);
 
     // SCROLL ENGELLEME (no-scroll) EFEKTİ
     useEffect(() => {
@@ -1842,6 +1815,10 @@ function App() {
                     -webkit-backdrop-filter: blur(4px) !important;
                 }
 
+                /* ===== NAVBAR: sabit (sticky) + scroll'da şık dönüşüm ===== */
+                html { scroll-padding-top: 72px; }
+                #home { scroll-margin-top: -72px; }
+
                 nav, html body nav {
                     display: flex !important;
                     flex-direction: row !important;
@@ -1851,8 +1828,15 @@ function App() {
                     padding: 15px 20px !important;
                     box-sizing: border-box !important;
                     background-color: #fff !important;
-                    position: relative !important;
+                    border-bottom: 1px solid transparent !important;
+                    position: sticky !important;
+                    top: 0 !important;
                     z-index: 999999 !important;
+                    transition:
+                        padding 0.45s cubic-bezier(0.16, 1, 0.3, 1),
+                        background-color 0.45s ease,
+                        border-color 0.45s ease,
+                        box-shadow 0.45s ease !important;
                 }
                 body.dark-mode nav, html body.dark-mode nav {
                     background-color: #111 !important;
@@ -1860,6 +1844,52 @@ function App() {
                 nav h1 {
                     margin: 0 !important;
                     font-size: 24px !important;
+                    transform-origin: left center;
+                    will-change: transform;
+                    transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1), letter-spacing 0.45s ease;
+                }
+
+                /* Buzlu cam katmanı: nav'ın kendisine değil ::before'a uygulanır.
+                   (nav'a backdrop-filter verirsek mobil menü çekmecesi bozulur.) */
+                nav::before {
+                    content: "";
+                    position: absolute;
+                    inset: 0;
+                    z-index: -1;
+                    pointer-events: none;
+                    opacity: 0;
+                    background: rgba(255, 255, 255, 0.82);
+                    -webkit-backdrop-filter: saturate(160%) blur(12px);
+                    backdrop-filter: saturate(160%) blur(12px);
+                    transition: opacity 0.45s ease;
+                }
+
+                html body nav.nav-scrolled {
+                    padding-top: 9px !important;
+                    padding-bottom: 9px !important;
+                    background-color: transparent !important;
+                    border-bottom-color: rgba(0, 0, 0, 0.06) !important;
+                    box-shadow: 0 6px 28px rgba(0, 0, 0, 0.07) !important;
+                }
+                nav.nav-scrolled::before { opacity: 1; }
+                nav.nav-scrolled h1 {
+                    transform: scale(0.84);
+                    letter-spacing: 1.5px;
+                }
+
+                html body.dark-mode nav.nav-scrolled {
+                    background-color: transparent !important;
+                    border-bottom-color: rgba(255, 255, 255, 0.08) !important;
+                    box-shadow: 0 6px 28px rgba(0, 0, 0, 0.45) !important;
+                }
+                body.dark-mode nav::before { background: rgba(17, 17, 17, 0.78); }
+
+                /* Ürün/sepet/yasal vb. pencere açıkken navbar karartmanın ALTINDA kalsın
+                   (mobil menü açıkken değil: çekmece nav içinde olduğu için üstte kalmalı) */
+                html body nav.nav-under-overlay { z-index: 100 !important; }
+
+                @media (prefers-reduced-motion: reduce) {
+                    nav, html body nav, nav h1, nav::before { transition: none !important; }
                 }
 
                 .cart-panel { z-index: 1000001 !important; }
@@ -2121,10 +2151,24 @@ function App() {
                         opacity: 0.55 !important; 
                         transform: translateY(-1px) !important; 
                     }
+                    nav ul.nav-menu li { position: relative !important; }
+                    nav ul.nav-menu li::after {
+                        content: "";
+                        position: absolute;
+                        left: 0;
+                        bottom: -5px;
+                        width: 100%;
+                        height: 1px;
+                        background: currentColor;
+                        transform: scaleX(0);
+                        transform-origin: left center;
+                        transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+                    }
+                    nav ul.nav-menu li:hover::after { transform: scaleX(1); }
                 }
             `}</style>
 
-            <nav>
+            <nav className={`${isNavScrolled ? "nav-scrolled" : ""} ${(selectedProduct || showOrderOptionsModal || showConfirmationModal || showTrackingModal || isCartOpen || showSizeCalcModal || isSizeCalcClosing || showIyzicoModal || isIyzicoClosing || activeLegalModal) ? "nav-under-overlay" : ""}`.trim()}>
                 <h1>ALICCI</h1>
                 <ul className={`nav-menu ${isMobileMenuOpen ? "open" : ""} ${isMobileMenuClosing ? "closing" : ""}`}>
                     <li onClick={() => handleNavLinkClick("home")}>Ana Sayfa</li>
@@ -2237,7 +2281,6 @@ function App() {
                         <button onClick={handleShopierCheckout} disabled={isShopierLoading}>
                             {isShopierLoading ? "Yönlendiriliyor..." : "Kartla Öde (Shopier)"}
                         </button>
-                        {/* Bu buton CSS ile gizlendi (secondary-checkout-btn) */}
                         <button className="secondary-checkout-btn" onClick={() => {
                             closeCart();
                             setShowOrderOptionsModal(true);
@@ -2327,34 +2370,39 @@ function App() {
                                                 />
                                             ) : null}
                                             <div className="hero-scroll-overlay"></div>
-                                            {/* İçerik artık slide'ın içinde */}
-                                            <div className={`hero-scroll-copy ${index === heroActiveSlide ? "is-active" : ""}`}>
-                                                <span className="hero-scroll-eyebrow">{slide.eyebrow}</span>
-                                                <h2>{slide.title}</h2>
-                                                <p>{slide.text}</p>
-                                                <button onClick={() => handleNavLinkClick("products")}>
-                                                    {slide.action}
-                                                </button>
-                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+
+                                <div className="hero-scroll-content">
+                                    {slides.map((slide, index) => (
+                                        <div
+                                            key={`content-${index}`}
+                                            className={`hero-scroll-copy ${index === heroActiveSlide ? "is-active" : ""}`}
+                                        >
+                                            <span className="hero-scroll-eyebrow">{slide.eyebrow}</span>
+                                            <h2>{slide.title}</h2>
+                                            <p>{slide.text}</p>
+                                            <button onClick={() => handleNavLinkClick("products")}>
+                                                {slide.action}
+                                            </button>
                                         </div>
                                     ))}
                                 </div>
 
                                 <div className="hero-scroll-bottom">
-                                    <span>SWIPE TO EXPLORE</span>
+                                    <span>SCROLL TO EXPLORE</span>
                                     <span className="hero-scroll-line"></span>
                                 </div>
 
-                                <div className="hero-scroll-progress" aria-hidden="false">
+                                <div className="hero-scroll-progress" aria-hidden="true">
                                     {[0, 1, 2].map((index) => (
-                                        <button
-                                            key={index}
-                                            type="button"
-                                            className={index === heroActiveSlide ? "active" : ""}
-                                            onClick={() => goToHeroSlide(index)}
-                                            aria-label={`${index + 1}. görsele git`}
-                                        ></button>
+                                        <span key={index} className={index === heroActiveSlide ? "active" : ""}></span>
                                     ))}
+                                </div>
+
+                                <div className="hero-scroll-index">
+                                    0{heroActiveSlide + 1} <span>/ 03</span>
                                 </div>
                             </div>
                         );
