@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef, useEffect, useMemo } from "react";
 import emailjs from "emailjs-com";
 import "./index.css";
 import { Analytics } from "@vercel/analytics/react"; 
@@ -246,47 +246,367 @@ const getRecommendedSize = (height, weight, fitPreference) => {
 };
 
 // ==========================================
-// YENİLENMİŞ YUMUŞAK GEÇİŞLİ & YUKARI KALKAN PRODUCT CARD
+// MAĞAZA YARDIMCILARI: arama, filtre, sıralama, stok, favoriler
+// (Supabase verisine dokunmaz; yalnızca mevcut ürün nesnesini okur)
 // ==========================================
-const ProductCard = ({ product, openProductModal, closeCart }) => {
+const FAVORITES_KEY = "alicciFavorites";
+const RECENT_KEY = "alicciRecentlyViewed";
+const FAVORITES_LIMIT = 100;
+const RECENT_LIMIT = 6;
+const DEFAULT_SIZES = ["S", "M", "L", "XL", "XXL"];
+const SIZE_ORDER = ["XXS", "XS", "S", "M", "L", "XL", "XXL", "3XL", "4XL"];
+const LOW_STOCK_THRESHOLD = 3;
+const NEW_PRODUCT_DAYS = 14;
+
+const SORT_OPTIONS = [
+    { key: "featured", label: "Önerilen" },
+    { key: "price-asc", label: "Fiyat: Düşükten Yükseğe" },
+    { key: "price-desc", label: "Fiyat: Yüksekten Düşüğe" },
+    { key: "newest", label: "Yeni Eklenenler" },
+    { key: "name-asc", label: "Alfabetik (A-Z)" }
+];
+
+const EMPTY_FILTERS = { categories: [], sizes: [], inStockOnly: false, priceMin: null, priceMax: null };
+
+// Kategori, ürün kaydında varsa oradan okunur (category / kategori ...).
+// Yoksa ürün adındaki anahtar kelimelerden çıkarılır. Hiçbiri bulunamazsa "Diğer".
+const CATEGORY_KEYWORDS = [
+    ["Polo", ["polo"]],
+    ["T-Shirt", ["t shirt", "tshirt", "tisort", "tee"]],
+    ["Sweatshirt", ["sweatshirt", "sweat"]],
+    ["Hoodie", ["hoodie", "kapusonlu"]],
+    ["Gömlek", ["gomlek"]],
+    ["Pantolon", ["pantolon", "jogger", "esofman"]],
+    ["Şort", ["sort"]],
+    ["Ceket", ["ceket", "mont", "kaban"]],
+    ["Aksesuar", ["sapka", "kemer", "cuzdan", "corap"]]
+];
+
+const readStoredIds = (key) => {
+    try {
+        const raw = localStorage.getItem(key);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed.map(String) : [];
+    } catch (e) {
+        return [];
+    }
+};
+
+const writeStoredIds = (key, ids) => {
+    try {
+        localStorage.setItem(key, JSON.stringify(ids));
+    } catch (e) {
+        /* özel gezinti / dolu depolama: sessizce geç */
+    }
+};
+
+// Türkçe karakterleri sadeleştirir: "Tişört" -> "tisort", "İ" -> "i"
+const normalizeText = (value) =>
+    String(value === null || value === undefined ? "" : value)
+        .toLocaleLowerCase("tr-TR")
+        .replace(/ı/g, "i")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^a-z0-9\s]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+
+// Damerau-Levenshtein (yan yana harf değişimini de 1 hata sayar: "plo" -> "polo")
+const editDistance = (a, b) => {
+    const al = a.length;
+    const bl = b.length;
+    if (!al) return bl;
+    if (!bl) return al;
+    let prev2 = null;
+    let prev = Array.from({ length: bl + 1 }, (_, j) => j);
+    for (let i = 1; i <= al; i++) {
+        const cur = [i];
+        for (let j = 1; j <= bl; j++) {
+            const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+            let v = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost);
+            if (prev2 && i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+                v = Math.min(v, prev2[j - 2] + 1);
+            }
+            cur[j] = v;
+        }
+        prev2 = prev;
+        prev = cur;
+    }
+    return prev[bl];
+};
+
+const getProductSizes = (product) => {
+    let sizes = product && product.sizes;
+    if (typeof sizes === "string") {
+        try {
+            const parsed = JSON.parse(sizes);
+            sizes = Array.isArray(parsed) ? parsed : sizes.split(",");
+        } catch (e) {
+            sizes = sizes.split(",");
+        }
+    }
+    if (Array.isArray(sizes)) {
+        const clean = sizes.map((s) => String(s).trim()).filter(Boolean);
+        if (clean.length > 0) return clean;
+    }
+    return DEFAULT_SIZES;
+};
+
+const getSoldOutSizes = (product) =>
+    Array.isArray(product && product.sold_out_sizes) ? product.sold_out_sizes : [];
+
+const getStockInfo = (product) => {
+    const sizes = getProductSizes(product);
+    const soldOut = getSoldOutSizes(product);
+    const stock = Number(product.stock);
+    const allSizesOut = sizes.length > 0 && sizes.every((s) => soldOut.includes(s));
+    if (stock === 0 || allSizesOut) return { key: "out", label: "Stokta yok" };
+    if (Number.isFinite(stock) && stock > 0 && stock <= LOW_STOCK_THRESHOLD) {
+        return { key: "low", label: `Son ${stock} adet` };
+    }
+    return { key: "in", label: "Stokta" };
+};
+
+const isProductAvailable = (product) => getStockInfo(product).key !== "out";
+
+const isSizeAvailable = (product, size) =>
+    Number(product.stock) !== 0 &&
+    getProductSizes(product).includes(size) &&
+    !getSoldOutSizes(product).includes(size);
+
+const getProductCategory = (product) => {
+    const explicit = product.category || product.kategori || product.category_name || product.type;
+    if (explicit && String(explicit).trim()) return String(explicit).trim();
+    const haystack = ` ${normalizeText(product.name)} `;
+    for (const [label, keys] of CATEGORY_KEYWORDS) {
+        if (keys.some((key) => haystack.includes(` ${key}`))) return label;
+    }
+    return "";
+};
+
+const getCategoryLabel = (product) => getProductCategory(product) || "Diğer";
+
+const getCreatedTime = (product) => {
+    const raw = product.created_at || product.createdAt;
+    if (!raw) return null;
+    const time = Date.parse(raw);
+    return Number.isNaN(time) ? null : time;
+};
+
+// "tshirt" -> "t shirt" gibi boşluklu yazımları yakalar, ama "sweatshirt" içindeki
+// "tshirt"i yakalamaz: eşleşme bir kelimenin BAŞINDA başlamalıdır.
+const matchesAtWordStart = (words, token) => {
+    const compact = words.join("");
+    const starts = new Set();
+    let offset = 0;
+    for (const word of words) {
+        starts.add(offset);
+        offset += word.length;
+    }
+    let from = 0;
+    let index = compact.indexOf(token, from);
+    while (index !== -1) {
+        if (starts.has(index)) return true;
+        from = index + 1;
+        index = compact.indexOf(token, from);
+    }
+    return false;
+};
+
+// 0 = eşleşme yok. Çok kelimeli aramada her kelime bir yerde eşleşmeli.
+const scoreProductForQuery = (product, normalizedQuery) => {
+    const tokens = normalizedQuery.split(" ").filter(Boolean);
+    if (tokens.length === 0) return 1;
+
+    const name = normalizeText(product.name);
+    const nameWords = name.split(" ").filter(Boolean);
+    const categoryWords = normalizeText(getProductCategory(product)).split(" ").filter(Boolean);
+
+    let total = 0;
+    for (const token of tokens) {
+        let best = 0;
+        if (nameWords.includes(token)) best = 100;
+        else if (nameWords.some((w) => w.startsWith(token))) best = 85;
+        else if (matchesAtWordStart(nameWords, token)) best = 65;
+        else if (categoryWords.some((w) => w === token || w.startsWith(token))) best = 45;
+
+        if (!best) {
+            // Yazım hatası toleransı: kısa kelimelerde 1, uzunlarda 2 harf
+            const tolerance = token.length <= 2 ? 0 : token.length <= 5 ? 1 : 2;
+            if (tolerance > 0) {
+                let bestDistance = Infinity;
+                for (const word of nameWords) {
+                    const d = Math.min(
+                        editDistance(token, word),
+                        editDistance(token, word.slice(0, token.length))
+                    );
+                    if (d < bestDistance) bestDistance = d;
+                }
+                if (bestDistance <= tolerance) best = 50 - bestDistance * 8;
+            }
+        }
+        if (!best) return 0;
+        total += best;
+    }
+    return total;
+};
+
+// Sonuç yokken "Bunu mu demek istediniz?" önerisi
+const findSearchSuggestion = (products, normalizedQuery) => {
+    const tokens = normalizedQuery.split(" ").filter(Boolean);
+    if (tokens.length === 0) return null;
+    let best = null;
+    for (const product of products) {
+        const words = normalizeText(product.name).split(" ").filter(Boolean);
+        if (words.length === 0) continue;
+        let sum = 0;
+        let allClose = true;
+        for (const token of tokens) {
+            // Kısa kelimelerde birebir eşleşme şart (yanıltıcı öneriyi önler),
+            // uzun kelimelerde arama toleransından biraz daha geniş bir mesafe kabul edilir
+            const limit = token.length <= 3 ? 0 : Math.max(2, Math.ceil(token.length * 0.4));
+            let d = Infinity;
+            for (const word of words) {
+                d = Math.min(d, editDistance(token, word), editDistance(token, word.slice(0, token.length)));
+            }
+            if (d > limit) {
+                allClose = false;
+                break;
+            }
+            sum += d;
+        }
+        if (allClose && (!best || sum < best.sum)) best = { sum, name: product.name };
+    }
+    return best ? best.name : null;
+};
+
+const shopIcon = (children) => (
+    <svg className="shop-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{children}</svg>
+);
+
+const ShopIcons = {
+    search: shopIcon(<><circle cx="11" cy="11" r="7" /><path d="m20 20-3.6-3.6" /></>),
+    searchEmpty: shopIcon(<><circle cx="11" cy="11" r="7" /><path d="m20 20-3.6-3.6" /><path d="M8.5 11h5" /></>),
+    close: shopIcon(<path d="M6 6l12 12M18 6 6 18" />),
+    heart: shopIcon(<path d="M12 20.4s-7.4-4.5-9-9.2C2 8 3.9 5 6.9 5c1.9 0 3.4 1 5.1 2.9C13.7 6 15.2 5 17.1 5c3 0 4.9 3 3.9 6.2-1.6 4.7-9 9.2-9 9.2z" />),
+    sliders: shopIcon(<><path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2" /><circle cx="9" cy="17" r="2" /></>),
+    chevron: shopIcon(<path d="m6 9 6 6 6-6" />)
+};
+
+// ==========================================
+// ÜRÜN KARTI: görsel geçişi, favori, stok durumu, beden özeti
+// ==========================================
+const ProductCard = ({ product, openProductModal, closeCart, isFavorite = false, onToggleFavorite, variant = "grid", index = 0 }) => {
+    const [activeImage, setActiveImage] = useState(0);
+
     const handleClick = () => {
         if (closeCart) closeCart();
         openProductModal(product);
     };
 
-    const isCompletelySoldOut = product.stock === 0;
-    const primaryImg = product.image && product.image[0] ? product.image[0] : "/logo.png";
-    const secondaryImg = product.image && product.image[1] ? product.image[1] : primaryImg;
+    // Dokunmatik cihazlarda görseller yatay kaydırılır; noktalar buna göre güncellenir
+    const handleMediaScroll = (e) => {
+        const el = e.currentTarget;
+        const next = Math.round(el.scrollLeft / (el.clientWidth || 1));
+        setActiveImage((current) => (current === next ? current : next));
+    };
+
+    const allImages = Array.isArray(product.image) && product.image.length > 0 ? product.image : ["/logo.png"];
+    const images = variant === "rail" ? allImages.slice(0, 1) : allImages.slice(0, 5);
+    const stock = getStockInfo(product);
+    const sizes = getProductSizes(product);
+    const soldOutSizes = getSoldOutSizes(product);
+
+    const created = getCreatedTime(product);
+    const isNew = created !== null && Date.now() - created < NEW_PRODUCT_DAYS * 86400000;
+    let badge = null;
+    if (stock.key === "out") badge = { kind: "out", text: "Tükendi" };
+    else if (isNew) badge = { kind: "new", text: "Yeni" };
 
     return (
         <div
-            className={`product-card reveal ${isCompletelySoldOut ? "sold-out" : ""}`}
-            onClick={handleClick}
+            className={`pc pc--${variant} ${stock.key === "out" ? "is-out" : ""}`}
+            style={{ "--pc-i": Math.min(index, 10) }}
         >
-            {isCompletelySoldOut && <div className="sold-out-badge">TÜKENDİ</div>}
-            
-            <div className="product-image-wrapper">
-                <img
-                    src={primaryImg}
-                    alt={product.name}
-                    className="product-card-image primary"
-                    loading="lazy"
-                />
-                <img
-                    src={secondaryImg}
-                    alt={`${product.name} Hover`}
-                    className="product-card-image secondary"
-                    loading="lazy"
-                />
+            <div className="pc-frame">
+                <div className="pc-media" onClick={handleClick} onScroll={handleMediaScroll}>
+                    {images.map((src, i) => (
+                        <img
+                            key={`${src}-${i}`}
+                            className="pc-img"
+                            src={src}
+                            alt={i === 0 ? product.name : `${product.name} - görsel ${i + 1}`}
+                            loading="lazy"
+                            decoding="async"
+                            draggable="false"
+                        />
+                    ))}
+                </div>
+
+                {badge && <span className={`pc-badge pc-badge--${badge.kind}`}>{badge.text}</span>}
+
+                {onToggleFavorite && (
+                    <button
+                        type="button"
+                        className={`pc-fav ${isFavorite ? "is-active" : ""}`}
+                        aria-pressed={isFavorite}
+                        aria-label={isFavorite ? `${product.name} ürününü favorilerden çıkar` : `${product.name} ürününü favorilere ekle`}
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            onToggleFavorite(product);
+                        }}
+                    >
+                        {ShopIcons.heart}
+                    </button>
+                )}
+
+                {images.length > 1 && (
+                    <div className="pc-dots" aria-hidden="true">
+                        {images.map((_, i) => (
+                            <span key={i} className={`pc-dot ${i === activeImage ? "is-active" : ""}`} />
+                        ))}
+                    </div>
+                )}
             </div>
 
-            <div className="info">
-                <h4>{product.name}</h4>
-                <p>{product.price} TL</p>
+            <div className="pc-info">
+                <button type="button" className="pc-name" onClick={handleClick}>
+                    {product.name}
+                </button>
+                <div className="pc-meta">
+                    <span className="pc-price">{product.price} TL</span>
+                    <span className={`pc-stock pc-stock--${stock.key}`}>
+                        <span className="pc-stock-dot" aria-hidden="true" />
+                        {stock.label}
+                    </span>
+                </div>
+                <div className="pc-sizes">
+                    {sizes.map((size) => {
+                        const out = soldOutSizes.includes(size);
+                        return (
+                            <span key={size} className={`pc-size ${out ? "is-out" : ""}`}>
+                                {size}
+                                {out && <span className="shop-sr-only"> tükendi</span>}
+                            </span>
+                        );
+                    })}
+                </div>
             </div>
         </div>
     );
 };
+
+const ProductSkeleton = () => (
+    <div className="pc pc--skeleton" aria-hidden="true">
+        <div className="pc-frame">
+            <div className="pc-media pc-skel-block" />
+        </div>
+        <div className="pc-info">
+            <div className="pc-skel-line" />
+            <div className="pc-skel-line pc-skel-line--short" />
+        </div>
+    </div>
+);
 
 function App() {
     const [products, setProducts] = useState([]);
@@ -365,6 +685,219 @@ function App() {
     const [iyzicoFormHtml, setIyzicoFormHtml] = useState("");
 
     const form = useRef();
+
+    // ==========================================
+    // MAĞAZA: ARAMA / FİLTRE / SIRALAMA / FAVORİLER / SON GÖRÜNTÜLENENLER
+    // ==========================================
+    const [searchQuery, setSearchQuery] = useState("");
+    const [sortKey, setSortKey] = useState("featured");
+    const [filters, setFilters] = useState(EMPTY_FILTERS);
+    const [isFilterOpen, setIsFilterOpen] = useState(false);
+    const [favoriteIds, setFavoriteIds] = useState(() => readStoredIds(FAVORITES_KEY));
+    const [recentIds, setRecentIds] = useState(() => readStoredIds(RECENT_KEY));
+    const filterButtonRef = useRef(null);
+    const filterCloseRef = useRef(null);
+
+    // Fiyat aralığı, kategori ve beden seçenekleri mevcut ürünlerden türetilir
+    const shopMeta = useMemo(() => {
+        const prices = products.map((p) => Number(p.price)).filter((n) => Number.isFinite(n));
+        const rawMin = prices.length ? Math.min(...prices) : 0;
+        const rawMax = prices.length ? Math.max(...prices) : 0;
+        const step = rawMax - rawMin >= 100 ? 10 : 1;
+
+        const categoryCounts = new Map();
+        const sizeSet = new Set();
+        const availableSizes = new Set();
+        products.forEach((p) => {
+            const label = getCategoryLabel(p);
+            categoryCounts.set(label, (categoryCounts.get(label) || 0) + 1);
+            getProductSizes(p).forEach((s) => {
+                sizeSet.add(s);
+                if (isSizeAvailable(p, s)) availableSizes.add(s);
+            });
+        });
+
+        const sizeRank = (s) => {
+            const i = SIZE_ORDER.indexOf(s);
+            return i === -1 ? 100 : i;
+        };
+
+        return {
+            priceMin: Math.floor(rawMin / step) * step,
+            priceMax: Math.ceil(rawMax / step) * step,
+            step,
+            hasPriceRange: prices.length > 0 && rawMax > rawMin,
+            categories: Array.from(categoryCounts.entries()),
+            sizes: Array.from(sizeSet).sort((a, b) => sizeRank(a) - sizeRank(b) || a.localeCompare(b)),
+            availableSizes
+        };
+    }, [products]);
+
+    const normalizedQuery = normalizeText(searchQuery);
+
+    // Arama + filtre + sıralama tek geçişte
+    const visibleProducts = useMemo(() => {
+        const times = products.map(getCreatedTime);
+        const hasDates = times.some((t) => t !== null);
+        const numericIds = products.every((p) => Number.isFinite(Number(p.id)));
+        const newestKey = (p, idx) =>
+            hasDates ? (getCreatedTime(p) || 0) : numericIds ? Number(p.id) : idx;
+
+        const entries = [];
+        products.forEach((p, idx) => {
+            if (filters.categories.length > 0 && !filters.categories.includes(getCategoryLabel(p))) return;
+            const price = Number(p.price);
+            if (filters.priceMin !== null && price < filters.priceMin) return;
+            if (filters.priceMax !== null && price > filters.priceMax) return;
+            if (filters.inStockOnly && !isProductAvailable(p)) return;
+            if (filters.sizes.length > 0 && !filters.sizes.some((s) => isSizeAvailable(p, s))) return;
+
+            let score = 0;
+            if (normalizedQuery) {
+                score = scoreProductForQuery(p, normalizedQuery);
+                if (score <= 0) return;
+            }
+            entries.push({ p, idx, score });
+        });
+
+        entries.sort((a, b) => {
+            switch (sortKey) {
+                case "price-asc":
+                    return (Number(a.p.price) - Number(b.p.price)) || (a.idx - b.idx);
+                case "price-desc":
+                    return (Number(b.p.price) - Number(a.p.price)) || (a.idx - b.idx);
+                case "newest":
+                    return (newestKey(b.p, b.idx) - newestKey(a.p, a.idx)) || (a.idx - b.idx);
+                case "name-asc":
+                    return String(a.p.name).localeCompare(String(b.p.name), "tr") || (a.idx - b.idx);
+                default:
+                    // Önerilen: arama varsa alaka sırası, yoksa mevcut sıra
+                    return (b.score - a.score) || (a.idx - b.idx);
+            }
+        });
+
+        return entries.map((e) => e.p);
+    }, [products, filters, normalizedQuery, sortKey]);
+
+    const searchSuggestion = useMemo(
+        () => (normalizedQuery && visibleProducts.length === 0 ? findSearchSuggestion(products, normalizedQuery) : null),
+        [products, normalizedQuery, visibleProducts.length]
+    );
+
+    const favoriteProducts = useMemo(() => {
+        const byId = new Map(products.map((p) => [String(p.id), p]));
+        return favoriteIds.map((id) => byId.get(id)).filter(Boolean);
+    }, [products, favoriteIds]);
+
+    const recentProducts = useMemo(() => {
+        const byId = new Map(products.map((p) => [String(p.id), p]));
+        return recentIds.map((id) => byId.get(id)).filter(Boolean).slice(0, RECENT_LIMIT);
+    }, [products, recentIds]);
+
+    const priceLo = filters.priceMin !== null ? filters.priceMin : shopMeta.priceMin;
+    const priceHi = filters.priceMax !== null ? filters.priceMax : shopMeta.priceMax;
+
+    const toggleFilterValue = (key, value) => {
+        setFilters((prev) => ({
+            ...prev,
+            [key]: prev[key].includes(value) ? prev[key].filter((v) => v !== value) : [...prev[key], value]
+        }));
+    };
+
+    const setPriceRange = (lo, hi) => {
+        setFilters((prev) => ({
+            ...prev,
+            priceMin: lo <= shopMeta.priceMin ? null : lo,
+            priceMax: hi >= shopMeta.priceMax ? null : hi
+        }));
+    };
+
+    const clearFilters = () => setFilters(EMPTY_FILTERS);
+
+    const clearSearchAndFilters = () => {
+        setSearchQuery("");
+        setFilters(EMPTY_FILTERS);
+    };
+
+    const activeChips = [];
+    filters.categories.forEach((c) =>
+        activeChips.push({ key: `c-${c}`, label: c, remove: () => toggleFilterValue("categories", c) })
+    );
+    filters.sizes.forEach((s) =>
+        activeChips.push({ key: `s-${s}`, label: `Beden ${s}`, remove: () => toggleFilterValue("sizes", s) })
+    );
+    if (filters.priceMin !== null || filters.priceMax !== null) {
+        activeChips.push({
+            key: "price",
+            label: `${priceLo} – ${priceHi} TL`,
+            remove: () => setFilters((prev) => ({ ...prev, priceMin: null, priceMax: null }))
+        });
+    }
+    if (filters.inStockOnly) {
+        activeChips.push({
+            key: "stock",
+            label: "Stokta olanlar",
+            remove: () => setFilters((prev) => ({ ...prev, inStockOnly: false }))
+        });
+    }
+    const activeFilterCount = activeChips.length;
+
+    const toggleFavorite = (product) => {
+        const id = String(product.id);
+        const alreadyFavorite = favoriteIds.includes(id);
+        setFavoriteIds((prev) =>
+            prev.includes(id) ? prev.filter((x) => x !== id) : [id, ...prev].slice(0, FAVORITES_LIMIT)
+        );
+        if (!alreadyFavorite) showToast("Favorilere eklendi.");
+    };
+
+    const trackRecentlyViewed = (productId) => {
+        const id = String(productId);
+        setRecentIds((prev) => [id, ...prev.filter((x) => x !== id)].slice(0, RECENT_LIMIT));
+    };
+
+    const clearRecentlyViewed = () => setRecentIds([]);
+
+    const openFilters = () => setIsFilterOpen(true);
+    const closeFilters = () => setIsFilterOpen(false);
+
+    // Favoriler / son görüntülenenler tarayıcıda saklanır (diğer sekmelerle de eşitlenir)
+    useEffect(() => {
+        writeStoredIds(FAVORITES_KEY, favoriteIds);
+    }, [favoriteIds]);
+
+    useEffect(() => {
+        writeStoredIds(RECENT_KEY, recentIds);
+    }, [recentIds]);
+
+    useEffect(() => {
+        const onStorage = (e) => {
+            if (e.key === FAVORITES_KEY) setFavoriteIds(readStoredIds(FAVORITES_KEY));
+            if (e.key === RECENT_KEY) setRecentIds(readStoredIds(RECENT_KEY));
+        };
+        window.addEventListener("storage", onStorage);
+        return () => window.removeEventListener("storage", onStorage);
+    }, []);
+
+    // Filtre çekmecesi: ESC ile kapanır, arka plan kaymaz, odak taşınır
+    useEffect(() => {
+        if (!isFilterOpen) return undefined;
+        const onKeyDown = (e) => {
+            if (e.key === "Escape") setIsFilterOpen(false);
+        };
+        document.addEventListener("keydown", onKeyDown);
+        document.documentElement.classList.add("shop-scroll-lock");
+        const focusTimer = setTimeout(() => {
+            if (filterCloseRef.current) filterCloseRef.current.focus({ preventScroll: true });
+        }, 60);
+        const openerButton = filterButtonRef.current;
+        return () => {
+            document.removeEventListener("keydown", onKeyDown);
+            document.documentElement.classList.remove("shop-scroll-lock");
+            clearTimeout(focusTimer);
+            if (openerButton) openerButton.focus({ preventScroll: true });
+        };
+    }, [isFilterOpen]);
 
     const WHATSAPP_NUMBER = "905511903118";
     const INSTAGRAM_USERNAME = "alicci.official";
@@ -700,6 +1233,7 @@ function App() {
 
     const openProductModal = (product) => {
         setIsChatbotOpen(false);
+        trackRecentlyViewed(product.id);
         setSelectedProduct(product);
         setIsProductClosing(false);
         setCurrentModalImageIndex(0);
@@ -2173,6 +2707,12 @@ function App() {
                 <ul className={`nav-menu ${isMobileMenuOpen ? "open" : ""} ${isMobileMenuClosing ? "closing" : ""}`}>
                     <li onClick={() => handleNavLinkClick("home")}>Ana Sayfa</li>
                     <li onClick={() => handleNavLinkClick("products")}>Ürünler</li>
+                    <li onClick={() => favoriteProducts.length > 0
+                        ? handleNavLinkClick("favorites")
+                        : handleNavLinkClick(null, () => showToast("Favori listeniz boş. Ürünlerdeki kalp simgesine dokunarak ekleyebilirsiniz."))
+                    }>
+                        Favoriler{favoriteProducts.length > 0 && <span className="nav-fav-count">{favoriteProducts.length}</span>}
+                    </li>
                     <li onClick={() => handleNavLinkClick("about")}>Hakkımızda</li>
                     <li onClick={() => handleNavLinkClick("contact")}>İletişim</li>
                     <li onClick={() => handleNavLinkClick(null, openTrackingModal)}>Kargo Takip</li>
@@ -2409,31 +2949,191 @@ function App() {
                     })()}
                 </section>
 
+                {recentProducts.length > 0 && (
+                    <section id="recently-viewed" className="shop-collection" aria-label="Son görüntülenen ürünler">
+                        <div className="shop-shell">
+                            <div className="shop-section-head">
+                                <h3 className="shop-section-title">Son Görüntülenenler</h3>
+                                <button type="button" className="shop-link" onClick={clearRecentlyViewed}>Temizle</button>
+                            </div>
+                            <div className="shop-rail">
+                                {recentProducts.map((product, i) => (
+                                    <ProductCard
+                                        key={product.id}
+                                        product={product}
+                                        variant="rail"
+                                        index={i}
+                                        openProductModal={openProductModal}
+                                        closeCart={closeCart}
+                                        isFavorite={favoriteIds.includes(String(product.id))}
+                                        onToggleFavorite={toggleFavorite}
+                                    />
+                                ))}
+                            </div>
+                        </div>
+                    </section>
+                )}
+
                 <section id="products" className="products">
                     <h3>Ürünlerimiz</h3>
-                    <div className="products-grid">
-                        {isLoading ? (
-                            Array.from({ length: 4 }).map((_, index) => (
-                                <div key={index} className="product-card skeleton-card">
-                                    <div className="skeleton-image"></div>
-                                    <div className="info">
-                                        <div className="skeleton-text"></div>
-                                        <div className="skeleton-text short"></div>
-                                    </div>
-                                </div>
-                            ))
-                        ) : (
-                            products.map((product) => (
-                                <ProductCard
-                                    key={product.id}
-                                    product={product}
-                                    openProductModal={openProductModal}
-                                    closeCart={closeCart}
+                    <div className="shop-shell">
+                        <div className="shop-toolbar">
+                            <div className="shop-search">
+                                <span className="shop-search-icon">{ShopIcons.search}</span>
+                                <input
+                                    className="shop-search-input"
+                                    type="text"
+                                    inputMode="search"
+                                    enterKeyHint="search"
+                                    autoComplete="off"
+                                    autoCorrect="off"
+                                    autoCapitalize="off"
+                                    spellCheck={false}
+                                    placeholder="Ürün ara"
+                                    aria-label="Ürün ara"
+                                    value={searchQuery}
+                                    onChange={(e) => setSearchQuery(e.target.value)}
+                                    onKeyDown={(e) => {
+                                        if (e.key === "Escape") setSearchQuery("");
+                                        if (e.key === "Enter") e.currentTarget.blur();
+                                    }}
                                 />
-                            ))
+                                {searchQuery && (
+                                    <button
+                                        type="button"
+                                        className="shop-search-clear"
+                                        aria-label="Aramayı temizle"
+                                        onClick={() => setSearchQuery("")}
+                                    >
+                                        {ShopIcons.close}
+                                    </button>
+                                )}
+                            </div>
+
+                            <div className="shop-controls">
+                                <button
+                                    type="button"
+                                    ref={filterButtonRef}
+                                    className="shop-btn shop-btn--outline"
+                                    onClick={openFilters}
+                                    aria-haspopup="dialog"
+                                >
+                                    {ShopIcons.sliders}
+                                    <span className="shop-btn-text">Filtrele</span>
+                                    {activeFilterCount > 0 && <span className="shop-btn-badge">{activeFilterCount}</span>}
+                                </button>
+
+                                <label className="shop-sort">
+                                    <span className="shop-sr-only">Sırala</span>
+                                    <select value={sortKey} onChange={(e) => setSortKey(e.target.value)}>
+                                        {SORT_OPTIONS.map((option) => (
+                                            <option key={option.key} value={option.key}>{option.label}</option>
+                                        ))}
+                                    </select>
+                                    {ShopIcons.chevron}
+                                </label>
+                            </div>
+                        </div>
+
+                        {activeChips.length > 0 && (
+                            <div className="shop-chips">
+                                {activeChips.map((chip) => (
+                                    <button
+                                        key={chip.key}
+                                        type="button"
+                                        className="shop-chip"
+                                        onClick={chip.remove}
+                                        aria-label={`${chip.label} filtresini kaldır`}
+                                    >
+                                        {chip.label}
+                                        {ShopIcons.close}
+                                    </button>
+                                ))}
+                                <button type="button" className="shop-link" onClick={clearFilters}>Filtreleri temizle</button>
+                            </div>
+                        )}
+
+                        {!isLoading && visibleProducts.length > 0 && (
+                            <div className="shop-resultbar" role="status" aria-live="polite">
+                                {visibleProducts.length} ürün
+                            </div>
+                        )}
+
+                        {isLoading ? (
+                            <div className="shop-grid">
+                                {Array.from({ length: 4 }).map((_, index) => (
+                                    <ProductSkeleton key={index} />
+                                ))}
+                            </div>
+                        ) : products.length === 0 ? (
+                            <div className="shop-empty" role="status">
+                                <div className="shop-empty-icon">{ShopIcons.searchEmpty}</div>
+                                <div className="shop-empty-title">Koleksiyon yakında burada</div>
+                                <div className="shop-empty-text">Şu an görüntülenecek ürün bulunmuyor. Lütfen daha sonra tekrar deneyin.</div>
+                            </div>
+                        ) : visibleProducts.length === 0 ? (
+                            <div className="shop-empty" role="status">
+                                <div className="shop-empty-icon">{ShopIcons.searchEmpty}</div>
+                                <div className="shop-empty-title">
+                                    {searchQuery.trim()
+                                        ? `“${searchQuery.trim()}” için sonuç bulunamadı`
+                                        : "Bu filtrelere uygun ürün bulunamadı"}
+                                </div>
+                                <div className="shop-empty-text">
+                                    {activeFilterCount > 0
+                                        ? "Aktif filtreleri değiştirerek ya da kaldırarak tekrar deneyebilirsiniz."
+                                        : "Yazımı kontrol edebilir veya farklı bir arama deneyebilirsiniz."}
+                                </div>
+                                {searchSuggestion && (
+                                    <button type="button" className="shop-link shop-suggest" onClick={() => setSearchQuery(searchSuggestion)}>
+                                        Bunu mu demek istediniz: <strong>{searchSuggestion}</strong>?
+                                    </button>
+                                )}
+                                <button type="button" className="shop-btn shop-btn--solid" onClick={clearSearchAndFilters}>
+                                    Tüm Ürünleri Göster
+                                </button>
+                            </div>
+                        ) : (
+                            <div className="shop-grid">
+                                {visibleProducts.map((product, i) => (
+                                    <ProductCard
+                                        key={product.id}
+                                        product={product}
+                                        index={i}
+                                        openProductModal={openProductModal}
+                                        closeCart={closeCart}
+                                        isFavorite={favoriteIds.includes(String(product.id))}
+                                        onToggleFavorite={toggleFavorite}
+                                    />
+                                ))}
+                            </div>
                         )}
                     </div>
                 </section>
+
+                {favoriteProducts.length > 0 && (
+                    <section id="favorites" className="shop-collection" aria-label="Favorilerim">
+                        <div className="shop-shell">
+                            <div className="shop-section-head">
+                                <h3 className="shop-section-title">Favorilerim</h3>
+                                <span className="shop-section-count">{favoriteProducts.length} ürün</span>
+                            </div>
+                            <div className="shop-grid">
+                                {favoriteProducts.map((product, i) => (
+                                    <ProductCard
+                                        key={product.id}
+                                        product={product}
+                                        index={i}
+                                        openProductModal={openProductModal}
+                                        closeCart={closeCart}
+                                        isFavorite={true}
+                                        onToggleFavorite={toggleFavorite}
+                                    />
+                                ))}
+                            </div>
+                        </div>
+                    </section>
+                )}
 
                 <section id="about" className="about reveal">
                     <h3>Hakkımızda</h3>
@@ -3241,6 +3941,136 @@ function App() {
                 </div>
             )}
             
+            {/* ==========================================
+                FİLTRE ÇEKMECESİ (masaüstü: sağ panel, mobil: alttan açılan sheet)
+               ========================================== */}
+            <div className={`shop-drawer-root ${isFilterOpen ? "is-open" : ""}`} aria-hidden={!isFilterOpen}>
+                <div className="shop-drawer-backdrop" onClick={closeFilters} />
+                <div className="shop-drawer" role="dialog" aria-modal="true" aria-labelledby="shop-filter-title">
+                    <div className="shop-drawer-grabber" aria-hidden="true" />
+                    <div className="shop-drawer-head">
+                        <div id="shop-filter-title" className="shop-drawer-title">Filtreler</div>
+                        <button
+                            type="button"
+                            ref={filterCloseRef}
+                            className="shop-icon-btn"
+                            onClick={closeFilters}
+                            aria-label="Filtreleri kapat"
+                        >
+                            {ShopIcons.close}
+                        </button>
+                    </div>
+
+                    <div className="shop-drawer-body">
+                        {shopMeta.categories.length > 1 && (
+                            <div className="shop-filter-group">
+                                <div className="shop-filter-label">Kategori</div>
+                                <div className="shop-pill-row">
+                                    {shopMeta.categories.map(([label, count]) => (
+                                        <button
+                                            key={label}
+                                            type="button"
+                                            className={`shop-pill ${filters.categories.includes(label) ? "is-on" : ""}`}
+                                            aria-pressed={filters.categories.includes(label)}
+                                            onClick={() => toggleFilterValue("categories", label)}
+                                        >
+                                            {label}
+                                            <span className="shop-pill-count">{count}</span>
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+
+                        {shopMeta.hasPriceRange && (
+                            <div className="shop-filter-group">
+                                <div className="shop-filter-label">Fiyat Aralığı</div>
+                                <div className="shop-range" style={{
+                                    "--lo": `${((priceLo - shopMeta.priceMin) / Math.max(1, shopMeta.priceMax - shopMeta.priceMin)) * 100}%`,
+                                    "--hi": `${((priceHi - shopMeta.priceMin) / Math.max(1, shopMeta.priceMax - shopMeta.priceMin)) * 100}%`
+                                }}>
+                                    <div className="shop-range-track" />
+                                    <input
+                                        type="range"
+                                        aria-label="En düşük fiyat"
+                                        min={shopMeta.priceMin}
+                                        max={shopMeta.priceMax}
+                                        step={shopMeta.step}
+                                        value={priceLo}
+                                        style={{ zIndex: priceLo >= shopMeta.priceMax - (shopMeta.priceMax - shopMeta.priceMin) * 0.1 ? 5 : 3 }}
+                                        onChange={(e) => setPriceRange(Math.min(Number(e.target.value), priceHi - shopMeta.step), priceHi)}
+                                    />
+                                    <input
+                                        type="range"
+                                        aria-label="En yüksek fiyat"
+                                        min={shopMeta.priceMin}
+                                        max={shopMeta.priceMax}
+                                        step={shopMeta.step}
+                                        value={priceHi}
+                                        style={{ zIndex: 4 }}
+                                        onChange={(e) => setPriceRange(priceLo, Math.max(Number(e.target.value), priceLo + shopMeta.step))}
+                                    />
+                                </div>
+                                <div className="shop-range-values">
+                                    <span>{priceLo} TL</span>
+                                    <span>{priceHi} TL</span>
+                                </div>
+                            </div>
+                        )}
+
+                        {shopMeta.sizes.length > 0 && (
+                            <div className="shop-filter-group">
+                                <div className="shop-filter-label">Beden</div>
+                                <div className="shop-pill-row">
+                                    {shopMeta.sizes.map((size) => {
+                                        const selectable = shopMeta.availableSizes.has(size) || filters.sizes.includes(size);
+                                        return (
+                                            <button
+                                                key={size}
+                                                type="button"
+                                                disabled={!selectable}
+                                                className={`shop-pill ${filters.sizes.includes(size) ? "is-on" : ""}`}
+                                                aria-pressed={filters.sizes.includes(size)}
+                                                onClick={() => toggleFilterValue("sizes", size)}
+                                            >
+                                                {size}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+                        )}
+
+                        <div className="shop-filter-group">
+                            <div className="shop-filter-label">Stok Durumu</div>
+                            <label className="shop-switch">
+                                <input
+                                    type="checkbox"
+                                    checked={filters.inStockOnly}
+                                    onChange={(e) => setFilters((prev) => ({ ...prev, inStockOnly: e.target.checked }))}
+                                />
+                                <span className="shop-switch-ui" aria-hidden="true" />
+                                <span className="shop-switch-text">Sadece stokta olanlar</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div className="shop-drawer-foot">
+                        <button
+                            type="button"
+                            className="shop-btn shop-btn--ghost"
+                            onClick={clearFilters}
+                            disabled={activeFilterCount === 0}
+                        >
+                            Temizle
+                        </button>
+                        <button type="button" className="shop-btn shop-btn--solid" onClick={closeFilters}>
+                            {visibleProducts.length} Ürünü Göster
+                        </button>
+                    </div>
+                </div>
+            </div>
+
             {toast && (
                 <div className="toast-container">
                     <div className="toast-message">{toast}</div>
