@@ -4746,45 +4746,6 @@ body.dark-mode .pc-fav {
     width: 35%;
 }
 
-/* ---------- Son görüntülenenler şeridi ---------- */
-.shop-rail {
-    display: flex;
-    gap: 16px;
-    padding: 2px 2px 14px;
-    overflow-x: auto;
-    scroll-snap-type: x proximity;
-    scrollbar-width: none;
-}
-
-.shop-rail::-webkit-scrollbar {
-    display: none;
-}
-
-.shop-rail .pc {
-    flex: 0 0 clamp(150px, 42vw, 210px);
-    scroll-snap-align: start;
-}
-
-.pc--rail .pc-name {
-    font-size: 1.05rem;
-}
-
-.pc--rail .pc-stock,
-.pc--rail .pc-sizes {
-    display: none;
-}
-
-@media (min-width: 1100px) {
-    .shop-rail {
-        flex-wrap: wrap;
-        overflow: visible;
-    }
-
-    .shop-rail .pc {
-        flex: 0 0 calc((100% - 5 * 16px) / 6);
-    }
-}
-
 /* ---------- Boş durum ---------- */
 .shop-empty {
     display: flex;
@@ -5218,12 +5179,6 @@ body.dark-mode .shop-range input[type="range"] {
 }
 
 /* ---------- Tablet / mobil ---------- */
-@media (max-width: 1099px) {
-    .shop-rail .pc {
-        flex-basis: clamp(150px, 30vw, 210px);
-    }
-}
-
 @media (max-width: 768px) {
     .shop-collection {
         padding: 40px 16px 4px;
@@ -5870,10 +5825,6 @@ body.dark-mode .ed-title {
 .pc:hover .pc-peek-cta {
     opacity: 1;
     transform: none;
-}
-
-.pc--rail .pc-peek {
-    display: none !important;
 }
 
 /* Ürün adının altı çizilerek açılır */
