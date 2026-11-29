@@ -4444,8 +4444,6 @@ body.dark-mode .shop-search-input:focus {
     display: flex;
     flex-direction: column;
     min-width: 0;
-    animation: pcIn 0.7s var(--shop-ease) both;
-    animation-delay: calc(var(--pc-i, 0) * 50ms);
 }
 
 @keyframes pcIn {
@@ -4488,20 +4486,7 @@ body.dark-mode .shop-search-input:focus {
     opacity: 1;
 }
 
-/* Fare olan cihazlar: ikinci görsele yumuşak geçiş + hafif yakınlaşma */
-@media (hover: hover) {
-    .pc:hover .pc-img {
-        transform: scale(1.035);
-    }
-
-    .pc:hover .pc-img:nth-child(2) {
-        opacity: 1;
-    }
-
-    .pc:hover .pc-img:first-child:not(:only-child) {
-        opacity: 0;
-    }
-}
+/* Fare olan cihazlarda hover geçişi: "ALICCI GÖRSEL İMZASI" bölümünde (perde efekti) */
 
 /* Dokunmatik cihazlar: görseller yatay kaydırılır, noktalar gösterilir */
 @media (hover: none) {
@@ -5390,4 +5375,797 @@ html.shop-scroll-lock .chatbot-container {
 
 .chatbot-container {
     transition: opacity 0.3s ease, visibility 0.3s;
+}
+
+
+/* =====================================================================
+   ALICCI GÖRSEL İMZASI
+   Üç ortak motif: "perde" (aşağıdan yukarı açılan clip-path), "N°"
+   numaralandırma ve ince çizgi. Palet siyah/beyaz/gri; parlama, neon ve
+   gösterişli efekt yok. Tüm hareketler ölçülü ve azaltılmış harekete saygılı.
+   NOT: Genel "span { color:#444; font-size:1rem }" kuralı her span'i etkilediği
+   için span kullanan sınıflarda font/renk açıkça tanımlıdır.
+   ===================================================================== */
+
+/* ---------- Seçim rengi ve gri tonlu kaydırma çubuğu ---------- */
+::selection {
+    background: #111111;
+    color: #ffffff;
+}
+
+body.dark-mode ::selection {
+    background: #f1f1f1;
+    color: #111111;
+}
+
+* {
+    scrollbar-color: #1a1a1a #efefef;
+}
+
+::-webkit-scrollbar-track {
+    background: #efefef;
+}
+
+::-webkit-scrollbar-thumb {
+    background: #1a1a1a;
+    border-radius: 0;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: #444444;
+}
+
+html:has(body.dark-mode),
+html:has(body.dark-mode) * {
+    scrollbar-color: #444444 #0d0d0d;
+}
+
+html:has(body.dark-mode) ::-webkit-scrollbar-track {
+    background: #0d0d0d;
+}
+
+html:has(body.dark-mode) ::-webkit-scrollbar-thumb {
+    background: #444444;
+}
+
+html:has(body.dark-mode) ::-webkit-scrollbar-thumb:hover {
+    background: #6a6a6a;
+}
+
+/* ---------- 1) Yüklenme animasyonu ---------- */
+.brand-loader {
+    position: fixed;
+    inset: 0;
+    z-index: 2147483000;
+    display: grid;
+    place-items: center;
+    background: #fdfdfd;
+    color: #111111;
+    clip-path: inset(0 0 0 0);
+    transition: clip-path 0.85s cubic-bezier(0.76, 0, 0.24, 1);
+    cursor: pointer;
+}
+
+.brand-loader.is-dark {
+    background: #0b0b0b;
+    color: #f1f1f1;
+}
+
+.brand-loader.is-leaving {
+    clip-path: inset(0 0 100% 0);
+    pointer-events: none;
+}
+
+.brand-loader-inner {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 22px;
+}
+
+.brand-loader-word {
+    display: flex;
+    font-family: 'Cormorant Garamond', serif;
+    font-weight: 600;
+    font-size: clamp(3.2rem, 13vw, 6.5rem);
+    line-height: 1;
+    letter-spacing: 0.14em;
+    margin-right: -0.14em;
+}
+
+.brand-loader-mask {
+    display: block;
+    font: inherit;
+    color: inherit;
+    letter-spacing: inherit;
+    overflow: hidden;
+    padding: 0.04em 0.07em 0.14em;
+}
+
+.brand-loader-letter {
+    display: block;
+    font: inherit;
+    color: inherit;
+    transform: translateY(115%);
+    animation: blLetter 0.95s var(--shop-ease) forwards;
+    animation-delay: calc(120ms + var(--i, 0) * 80ms);
+}
+
+@keyframes blLetter {
+    to { transform: none; }
+}
+
+.brand-loader-rule {
+    align-self: stretch;
+    width: auto;
+    height: 1px;
+    overflow: hidden;
+    background: rgba(127, 127, 127, 0.28);
+}
+
+.brand-loader-rule > span {
+    display: block;
+    height: 100%;
+    background: currentColor;
+    transform: scaleX(0);
+    transform-origin: left center;
+    animation: blRule 0.95s cubic-bezier(0.65, 0, 0.35, 1) 0.35s forwards;
+}
+
+@keyframes blRule {
+    to { transform: scaleX(1); }
+}
+
+.brand-loader-note {
+    margin-right: -0.32em;
+    font-family: 'Inter', sans-serif;
+    font-weight: 500;
+    font-size: 10.5px;
+    letter-spacing: 0.32em;
+    text-transform: uppercase;
+    color: inherit;
+    opacity: 0;
+    animation: blNote 0.8s ease 0.75s forwards;
+}
+
+@keyframes blNote {
+    to { opacity: 0.6; }
+}
+
+/* ---------- 2) Kaydırınca ortaya çıkma sistemi ----------
+   [data-reveal]        : aşağıdan hafifçe yükselerek belirir
+   [data-reveal="clip"] : perde gibi aşağıdan yukarı açılır (görseller)
+   [data-reveal="mask"] : satırlar bir maskenin içinden yükselir (başlıklar) */
+[data-reveal] {
+    opacity: 0;
+    transform: translateY(26px);
+    transition: opacity 0.9s var(--shop-ease) var(--rd, 0ms), transform 1.1s var(--shop-ease) var(--rd, 0ms);
+}
+
+[data-reveal][data-in] {
+    opacity: 1;
+    transform: none;
+}
+
+/* Perde, gözlemlenen dış öğeye DEĞİL ilk çocuğuna uygulanır: tamamen kırpılmış
+   bir öğeyi IntersectionObserver "görünür" saymaz ve hiç açılmazdı. */
+[data-reveal="clip"] {
+    opacity: 1;
+    transform: none;
+}
+
+[data-reveal="clip"] > :first-child {
+    clip-path: inset(100% 0 0 0);
+    transition: clip-path 1.25s var(--shop-ease) var(--rd, 0ms);
+}
+
+[data-reveal="clip"][data-in] > :first-child {
+    clip-path: inset(0 0 0 0);
+}
+
+[data-reveal="clip"] > :not(:first-child) {
+    opacity: 0;
+    transition: opacity 1s ease calc(var(--rd, 0ms) + 600ms);
+}
+
+[data-reveal="clip"][data-in] > :not(:first-child) {
+    opacity: 1;
+}
+
+[data-reveal="clip"] img {
+    transform: scale(1.14);
+    transition: transform 1.8s var(--shop-ease) var(--rd, 0ms);
+}
+
+[data-reveal="clip"][data-in] img {
+    transform: none;
+}
+
+[data-reveal="mask"] {
+    opacity: 1;
+    transform: none;
+}
+
+/* Kart girişleri: kaydırınca, sıralı gecikmeyle */
+.pc[data-reveal] {
+    --rd: calc(var(--pc-i, 0) * 70ms);
+}
+
+/* ---------- 3) Editoryal giriş bölümü (N° 01) ---------- */
+.ed-manifesto {
+    padding: clamp(80px, 12vw, 170px) 20px clamp(60px, 9vw, 120px);
+}
+
+.ed-grid {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    column-gap: 24px;
+    align-items: start;
+    max-width: 1240px;
+    margin: 0 auto;
+}
+
+.ed-copy {
+    position: relative;
+    z-index: 2;
+    grid-column: 1 / 9;
+    grid-row: 1;
+    padding-top: clamp(0px, 5vw, 70px);
+}
+
+.ed-eyebrow {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 28px;
+    font-family: 'Inter', sans-serif;
+    font-weight: 500;
+    font-size: 11px;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    color: var(--shop-muted);
+}
+
+.ed-eyebrow::before {
+    content: "";
+    flex: none;
+    width: 34px;
+    height: 1px;
+    background: currentColor;
+}
+
+.ed-title {
+    margin: 0;
+    font-family: 'Cormorant Garamond', serif;
+    font-weight: 600;
+    font-size: clamp(3.2rem, 9.2vw, 8.4rem);
+    line-height: 0.94;
+    letter-spacing: -0.015em;
+    color: var(--shop-ink);
+}
+
+body.dark-mode .ed-title {
+    color: var(--shop-ink);
+}
+
+.ed-line {
+    display: block;
+    font: inherit;
+    color: inherit;
+    letter-spacing: inherit;
+    overflow: hidden;
+    padding-bottom: 0.1em;
+}
+
+/* İkinci satır içeri kayık: asimetrik ama düzenli */
+.ed-line:nth-child(2) {
+    margin-left: clamp(0px, 7vw, 110px);
+}
+
+.ed-line > span {
+    display: block;
+    font: inherit;
+    color: inherit;
+    letter-spacing: inherit;
+    transform: translateY(108%);
+    transition: transform 1.3s var(--shop-ease) calc(var(--l, 0) * 130ms);
+}
+
+.ed-title[data-in] .ed-line > span {
+    transform: none;
+}
+
+.ed-copy .ed-text {
+    max-width: 28ch;
+    margin: 34px 0 0 clamp(0px, 7vw, 110px);
+    font-family: 'Inter', sans-serif;
+    font-weight: 400;
+    font-size: 1.0625rem;
+    line-height: 1.7;
+    color: var(--shop-muted);
+}
+
+.ed-link {
+    appearance: none;
+    -webkit-appearance: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 14px;
+    margin: 36px 0 0 clamp(0px, 7vw, 110px);
+    padding: 0 0 7px;
+    border: 0;
+    border-bottom: 1px solid var(--shop-ink);
+    background: none;
+    color: var(--shop-ink);
+    font-family: 'Inter', sans-serif;
+    font-weight: 500;
+    font-size: 12px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    cursor: pointer;
+}
+
+.ed-link .shop-ico {
+    transition: transform 0.55s var(--shop-ease);
+}
+
+.ed-link:hover .shop-ico {
+    transform: translateX(7px);
+}
+
+.ed-figure {
+    position: relative;
+    margin: 0;
+}
+
+.ed-figure--tall {
+    grid-column: 9 / 13;
+    grid-row: 1 / 3;
+}
+
+.ed-figure--small {
+    grid-column: 3 / 7;
+    grid-row: 2;
+    margin-top: clamp(30px, 5vw, 80px);
+}
+
+.ed-media {
+    appearance: none;
+    -webkit-appearance: none;
+    display: block;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    background: var(--shop-soft);
+    cursor: pointer;
+}
+
+.ed-figure--tall .ed-media {
+    aspect-ratio: 3 / 4;
+}
+
+.ed-figure--small .ed-media {
+    aspect-ratio: 4 / 5;
+}
+
+.ed-media img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    -webkit-user-drag: none;
+}
+
+.ed-caption {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 12px;
+}
+
+.ed-caption-no,
+.ed-caption-name {
+    white-space: nowrap;
+    font-family: 'Inter', sans-serif;
+    font-weight: 400;
+    font-size: 11px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--shop-muted);
+}
+
+/* ---------- 4) Ürün kartı: perde hover'ı ---------- */
+@media (hover: hover) {
+    .pc-img:nth-child(n + 3) {
+        display: none;
+    }
+
+    .pc-img:nth-child(2) {
+        opacity: 1;
+        clip-path: inset(100% 0 0 0);
+        transition: clip-path 0.95s var(--shop-ease), transform 1.4s var(--shop-ease);
+    }
+
+    .pc:hover .pc-img:nth-child(2) {
+        clip-path: inset(0 0 0 0);
+    }
+
+    .pc:hover .pc-img {
+        transform: scale(1.04);
+    }
+
+    .pc .pc-peek {
+        display: flex;
+    }
+}
+
+/* İnce "paspartu" çerçeve */
+.pc-frame::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    border: 1px solid rgba(255, 255, 255, 0);
+    pointer-events: none;
+    transition: inset 0.8s var(--shop-ease), border-color 0.6s ease;
+}
+
+@media (hover: hover) {
+    .pc:hover .pc-frame::after {
+        inset: 12px;
+        border-color: rgba(255, 255, 255, 0.78);
+    }
+}
+
+/* N° ve "İncele" etiketi */
+.pc-peek {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 2;
+    display: none;
+    align-items: flex-end;
+    justify-content: space-between;
+    padding: 0 24px 24px;
+    pointer-events: none;
+}
+
+.pc-peek::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 96px;
+    background: linear-gradient(to top, rgba(0, 0, 0, 0.36), rgba(0, 0, 0, 0));
+    opacity: 0;
+    transition: opacity 0.6s ease;
+}
+
+.pc:hover .pc-peek::before {
+    opacity: 1;
+}
+
+.pc-peek-no,
+.pc-peek-cta {
+    position: relative;
+    font-family: 'Inter', sans-serif;
+    font-weight: 500;
+    font-size: 10.5px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: #ffffff;
+    opacity: 0;
+    transform: translateY(12px);
+    transition: opacity 0.55s var(--shop-ease), transform 0.8s var(--shop-ease);
+}
+
+.pc-peek-cta {
+    transition-delay: 0.07s;
+}
+
+.pc:hover .pc-peek-no,
+.pc:hover .pc-peek-cta {
+    opacity: 1;
+    transform: none;
+}
+
+.pc--rail .pc-peek {
+    display: none !important;
+}
+
+/* Ürün adının altı çizilerek açılır */
+.pc-name {
+    padding-bottom: 3px;
+    background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat;
+    transition: background-size 0.7s var(--shop-ease);
+}
+
+.pc:hover .pc-name,
+.pc-name:focus-visible {
+    background-size: 100% 1px;
+}
+
+/* ---------- 5) Editoryal ızgara kayması ve büyük başlıklar ---------- */
+@media (min-width: 1100px) {
+    .shop-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    .shop-grid > .pc:nth-child(4n + 2),
+    .shop-grid > .pc:nth-child(4n + 4) {
+        margin-top: 44px;
+    }
+}
+
+@media (min-width: 641px) and (max-width: 1099px) {
+    .shop-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .shop-grid > .pc:nth-child(3n + 2) {
+        margin-top: 34px;
+    }
+}
+
+@media (max-width: 640px) {
+    .shop-grid > .pc:nth-child(2n) {
+        margin-top: 28px;
+    }
+}
+
+section.products > h3 {
+    max-width: 1240px;
+    margin: 0 auto 36px;
+    font-family: 'Cormorant Garamond', serif;
+    font-weight: 600;
+    font-size: clamp(2.8rem, 7.2vw, 5.8rem);
+    line-height: 0.95;
+    letter-spacing: -0.012em;
+    text-align: left;
+    color: var(--shop-ink);
+}
+
+section.products > h3::before {
+    content: "N° 02 — Koleksiyon";
+    display: block;
+    margin-bottom: 20px;
+    font-family: 'Inter', sans-serif;
+    font-weight: 500;
+    font-size: 11px;
+    line-height: 1;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    color: var(--shop-muted);
+}
+
+/* Hakkımızda: iki sütunlu editoryal yerleşim (N° 03) */
+section.about {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    column-gap: 24px;
+    align-items: start;
+    padding: clamp(70px, 9vw, 130px) max(20px, calc((100% - 1240px) / 2));
+    text-align: left;
+}
+
+section.about > h3 {
+    grid-column: 1 / 7;
+    grid-row: 1 / span 2;
+    margin: 0;
+    font-family: 'Cormorant Garamond', serif;
+    font-weight: 600;
+    font-size: clamp(3rem, 8.6vw, 7.6rem);
+    line-height: 0.92;
+    letter-spacing: -0.015em;
+    color: var(--shop-ink);
+}
+
+section.about > h3::before {
+    content: "N° 03 — Marka";
+    display: block;
+    margin-bottom: 22px;
+    font-family: 'Inter', sans-serif;
+    font-weight: 500;
+    font-size: 11px;
+    line-height: 1;
+    letter-spacing: 0.24em;
+    text-transform: uppercase;
+    color: var(--shop-muted);
+}
+
+section.about > p {
+    grid-column: 8 / 13;
+    max-width: none;
+    margin: 0 0 22px;
+    font-family: 'Inter', sans-serif;
+    font-size: 15px;
+    line-height: 1.8;
+    color: var(--shop-muted);
+}
+
+section.about > p:first-of-type {
+    margin-top: 34px;
+    font-family: 'Cormorant Garamond', serif;
+    font-weight: 500;
+    font-size: clamp(1.45rem, 2.4vw, 2rem);
+    line-height: 1.3;
+    color: var(--shop-ink);
+}
+
+body.dark-mode section.about > p {
+    color: var(--shop-muted);
+}
+
+body.dark-mode section.about > p:first-of-type {
+    color: var(--shop-ink);
+}
+
+/* Footer: kırpılmış, çizgisel dev ALICCI */
+.ed-ghost {
+    max-width: 1200px;
+    height: 0.66em;
+    margin: 36px auto 0;
+    overflow: hidden;
+    font-family: 'Cormorant Garamond', serif;
+    font-weight: 700;
+    font-size: clamp(4.5rem, 22vw, 19rem);
+    line-height: 0.95;
+    letter-spacing: 0.03em;
+    text-align: center;
+    white-space: nowrap;
+    color: transparent;
+    -webkit-text-stroke: 1px rgba(255, 255, 255, 0.17);
+    user-select: none;
+    pointer-events: none;
+}
+
+/* ---------- 6) Mikro etkileşimler ---------- */
+html body nav h1 {
+    transition: letter-spacing 0.7s var(--shop-ease);
+}
+
+@media (hover: hover) {
+    html body nav h1:hover {
+        letter-spacing: 0.16em !important;
+    }
+}
+
+.shop-btn:active,
+.ed-link:active,
+.shop-pill:active {
+    transform: scale(0.98);
+}
+
+/* Mobil menü: bağlantılar sırayla içeri kayar */
+@keyframes navItemIn {
+    from {
+        opacity: 0;
+        transform: translateX(18px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@media (max-width: 768px) {
+    html body nav ul.nav-menu.open li {
+        animation: navItemIn 0.65s var(--shop-ease) both;
+    }
+
+    html body nav ul.nav-menu.open li:nth-child(1) { animation-delay: 0.12s; }
+    html body nav ul.nav-menu.open li:nth-child(2) { animation-delay: 0.17s; }
+    html body nav ul.nav-menu.open li:nth-child(3) { animation-delay: 0.22s; }
+    html body nav ul.nav-menu.open li:nth-child(4) { animation-delay: 0.27s; }
+    html body nav ul.nav-menu.open li:nth-child(5) { animation-delay: 0.32s; }
+    html body nav ul.nav-menu.open li:nth-child(6) { animation-delay: 0.37s; }
+    html body nav ul.nav-menu.open li:nth-child(7) { animation-delay: 0.42s; }
+    html body nav ul.nav-menu.open li:nth-child(8) { animation-delay: 0.47s; }
+}
+
+/* ---------- Mobil düzen ---------- */
+@media (max-width: 900px) {
+    .ed-copy {
+        grid-column: 1 / -1;
+        padding-top: 0;
+    }
+
+    .ed-figure--tall {
+        grid-column: 5 / 13;
+        grid-row: 2;
+        margin-top: 48px;
+    }
+
+    .ed-figure--small {
+        position: relative;
+        z-index: 3;
+        grid-column: 1 / 7;
+        grid-row: 3;
+        margin-top: -22vw;
+    }
+
+    .ed-figure--small .ed-media {
+        border: 6px solid var(--shop-surface);
+    }
+
+    /* Dar alanda etiketler alt alta; büyük görselinki sağa yaslanır (üstüne binen küçük görselin altında kalmasın) */
+    .ed-caption {
+        flex-direction: column;
+        gap: 3px;
+    }
+
+    .ed-figure--tall .ed-caption {
+        align-items: flex-end;
+        text-align: right;
+    }
+
+    .ed-link,
+    .ed-copy .ed-text {
+        margin-left: 0;
+    }
+
+    section.about {
+        row-gap: 0;
+    }
+
+    section.about > h3 {
+        grid-column: 1 / -1;
+        grid-row: auto;
+        margin-bottom: 8px;
+    }
+
+    section.about > p {
+        grid-column: 1 / -1;
+    }
+
+    section.about > p:first-of-type {
+        margin-top: 22px;
+    }
+}
+
+@media (max-width: 640px) {
+    .ed-manifesto {
+        padding-left: 16px;
+        padding-right: 16px;
+    }
+
+    .ed-figure--small {
+        margin-top: -24vw;
+    }
+
+    .ed-ghost {
+        margin-top: 26px;
+    }
+}
+
+/* ---------- Azaltılmış hareket ---------- */
+@media (prefers-reduced-motion: reduce) {
+    .brand-loader {
+        display: none;
+    }
+
+    [data-reveal],
+    [data-reveal] > *,
+    [data-reveal] img,
+    .ed-line > span {
+        opacity: 1 !important;
+        transform: none !important;
+        clip-path: none !important;
+        transition: none !important;
+    }
+
+    .pc-img:nth-child(2),
+    .pc-frame::after,
+    .pc-peek-no,
+    .pc-peek-cta,
+    .pc-name {
+        transition: none !important;
+    }
+
+    html body nav ul.nav-menu.open li {
+        animation: none !important;
+    }
 }
