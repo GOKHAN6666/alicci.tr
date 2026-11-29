@@ -250,9 +250,7 @@ const getRecommendedSize = (height, weight, fitPreference) => {
 // (Supabase verisine dokunmaz; yalnızca mevcut ürün nesnesini okur)
 // ==========================================
 const FAVORITES_KEY = "alicciFavorites";
-const RECENT_KEY = "alicciRecentlyViewed";
 const FAVORITES_LIMIT = 100;
-const RECENT_LIMIT = 6;
 const DEFAULT_SIZES = ["S", "M", "L", "XL", "XXL"];
 const SIZE_ORDER = ["XXS", "XS", "S", "M", "L", "XL", "XXL", "3XL", "4XL"];
 const LOW_STOCK_THRESHOLD = 3;
@@ -386,6 +384,13 @@ const getProductCategory = (product) => {
 
 const getCategoryLabel = (product) => getProductCategory(product) || "Diğer";
 
+// Supabase'deki `featured` sütunu: boolean (true/false) ya da 1/0, "true"/"false" olarak gelse de çalışır.
+// Sütun henüz yoksa değer undefined olur ve hiçbir ürün öne çıkmış sayılmaz.
+const isFeaturedProduct = (product) => {
+    const value = product && product.featured;
+    return value === true || value === 1 || value === "1" || String(value).toLowerCase() === "true";
+};
+
 const getCreatedTime = (product) => {
     const raw = product.created_at || product.createdAt;
     if (!raw) return null;
@@ -513,7 +518,7 @@ const ProductCard = ({ product, openProductModal, closeCart, isFavorite = false,
     };
 
     const allImages = Array.isArray(product.image) && product.image.length > 0 ? product.image : ["/logo.png"];
-    const images = variant === "rail" ? allImages.slice(0, 1) : allImages.slice(0, 5);
+    const images = allImages.slice(0, 5);
     const stock = getStockInfo(product);
     const sizes = getProductSizes(product);
     const soldOutSizes = getSoldOutSizes(product);
@@ -562,12 +567,10 @@ const ProductCard = ({ product, openProductModal, closeCart, isFavorite = false,
                     </button>
                 )}
 
-                {variant !== "rail" && (
-                    <div className="pc-peek" aria-hidden="true">
-                        <span className="pc-peek-no">N° {String(index + 1).padStart(2, "0")}</span>
-                        <span className="pc-peek-cta">İncele →</span>
-                    </div>
-                )}
+                <div className="pc-peek" aria-hidden="true">
+                    <span className="pc-peek-no">N° {String(index + 1).padStart(2, "0")}</span>
+                    <span className="pc-peek-cta">İncele →</span>
+                </div>
 
                 {images.length > 1 && (
                     <div className="pc-dots" aria-hidden="true">
@@ -782,7 +785,6 @@ function App() {
     const [filters, setFilters] = useState(EMPTY_FILTERS);
     const [isFilterOpen, setIsFilterOpen] = useState(false);
     const [favoriteIds, setFavoriteIds] = useState(() => readStoredIds(FAVORITES_KEY));
-    const [recentIds, setRecentIds] = useState(() => readStoredIds(RECENT_KEY));
     const filterButtonRef = useRef(null);
     const filterCloseRef = useRef(null);
 
@@ -877,11 +879,6 @@ function App() {
         return favoriteIds.map((id) => byId.get(id)).filter(Boolean);
     }, [products, favoriteIds]);
 
-    const recentProducts = useMemo(() => {
-        const byId = new Map(products.map((p) => [String(p.id), p]));
-        return recentIds.map((id) => byId.get(id)).filter(Boolean).slice(0, RECENT_LIMIT);
-    }, [products, recentIds]);
-
     const priceLo = filters.priceMin !== null ? filters.priceMin : shopMeta.priceMin;
     const priceHi = filters.priceMax !== null ? filters.priceMax : shopMeta.priceMax;
 
@@ -939,29 +936,17 @@ function App() {
         if (!alreadyFavorite) showToast("Favorilere eklendi.");
     };
 
-    const trackRecentlyViewed = (productId) => {
-        const id = String(productId);
-        setRecentIds((prev) => [id, ...prev.filter((x) => x !== id)].slice(0, RECENT_LIMIT));
-    };
-
-    const clearRecentlyViewed = () => setRecentIds([]);
-
     const openFilters = () => setIsFilterOpen(true);
     const closeFilters = () => setIsFilterOpen(false);
 
-    // Favoriler / son görüntülenenler tarayıcıda saklanır (diğer sekmelerle de eşitlenir)
+    // Favoriler tarayıcıda saklanır (diğer sekmelerle de eşitlenir)
     useEffect(() => {
         writeStoredIds(FAVORITES_KEY, favoriteIds);
     }, [favoriteIds]);
 
     useEffect(() => {
-        writeStoredIds(RECENT_KEY, recentIds);
-    }, [recentIds]);
-
-    useEffect(() => {
         const onStorage = (e) => {
             if (e.key === FAVORITES_KEY) setFavoriteIds(readStoredIds(FAVORITES_KEY));
-            if (e.key === RECENT_KEY) setRecentIds(readStoredIds(RECENT_KEY));
         };
         window.addEventListener("storage", onStorage);
         return () => window.removeEventListener("storage", onStorage);
@@ -990,7 +975,7 @@ function App() {
         );
         nodes.forEach((node) => observer.observe(node));
         return () => observer.disconnect();
-    }, [products, visibleProducts, favoriteProducts, recentProducts, isLoading]);
+    }, [products, visibleProducts, favoriteProducts, isLoading]);
 
     // Filtre çekmecesi: ESC ile kapanır, arka plan kaymaz, odak taşınır
     useEffect(() => {
@@ -1346,7 +1331,6 @@ function App() {
 
     const openProductModal = (product) => {
         setIsChatbotOpen(false);
-        trackRecentlyViewed(product.id);
         setSelectedProduct(product);
         setIsProductClosing(false);
         setCurrentModalImageIndex(0);
@@ -3064,12 +3048,16 @@ function App() {
                 </section>
 
                 {(() => {
-                    // Editoryal bölüm: mevcut ürün görselleriyle asimetrik bir kompozisyon
-                    const pieces = [];
-                    products.forEach((p) => {
-                        const imgs = Array.isArray(p.image) ? p.image : [];
-                        if (imgs[0]) pieces.push({ src: imgs[0], product: p });
-                    });
+                    // Editoryal bölüm: Supabase'de `featured` işaretli ürünler vitrini doldurur
+                    // (birden fazlaysa en yeni eklenen büyük görsele gelir). İşaretli ürün yoksa
+                    // varsayılan davranış sürer: ilk iki ürün. Tek ürün işaretliyse küçük görsel
+                    // varsayılandan, aynı ürünü tekrar etmeden dolar.
+                    const withImage = products.filter((p) => Array.isArray(p.image) && p.image[0]);
+                    const featuredList = withImage
+                        .filter(isFeaturedProduct)
+                        .sort((a, b) => (getCreatedTime(b) || 0) - (getCreatedTime(a) || 0));
+                    const restList = withImage.filter((p) => !isFeaturedProduct(p));
+                    const pieces = [...featuredList, ...restList].map((p) => ({ src: p.image[0], product: p }));
                     if (pieces.length === 0) return null;
                     const big = pieces[0];
                     let small = pieces.length > 1 ? pieces[1] : null;
@@ -3135,31 +3123,6 @@ function App() {
                         </section>
                     );
                 })()}
-
-                {recentProducts.length > 0 && (
-                    <section id="recently-viewed" className="shop-collection" aria-label="Son görüntülenen ürünler">
-                        <div className="shop-shell">
-                            <div className="shop-section-head">
-                                <h3 className="shop-section-title">Son Görüntülenenler</h3>
-                                <button type="button" className="shop-link" onClick={clearRecentlyViewed}>Temizle</button>
-                            </div>
-                            <div className="shop-rail">
-                                {recentProducts.map((product, i) => (
-                                    <ProductCard
-                                        key={product.id}
-                                        product={product}
-                                        variant="rail"
-                                        index={i}
-                                        openProductModal={openProductModal}
-                                        closeCart={closeCart}
-                                        isFavorite={favoriteIds.includes(String(product.id))}
-                                        onToggleFavorite={toggleFavorite}
-                                    />
-                                ))}
-                            </div>
-                        </div>
-                    </section>
-                )}
 
                 <section id="products" className="products">
                     <h3 data-reveal="">Ürünlerimiz</h3>
