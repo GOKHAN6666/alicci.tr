@@ -490,7 +490,8 @@ const ShopIcons = {
     close: shopIcon(<path d="M6 6l12 12M18 6 6 18" />),
     heart: shopIcon(<path d="M12 20.4s-7.4-4.5-9-9.2C2 8 3.9 5 6.9 5c1.9 0 3.4 1 5.1 2.9C13.7 6 15.2 5 17.1 5c3 0 4.9 3 3.9 6.2-1.6 4.7-9 9.2-9 9.2z" />),
     sliders: shopIcon(<><path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2" /><circle cx="9" cy="17" r="2" /></>),
-    chevron: shopIcon(<path d="m6 9 6 6 6-6" />)
+    chevron: shopIcon(<path d="m6 9 6 6 6-6" />),
+    arrow: shopIcon(<path d="M4 12h15M13 6l6 6-6 6" />)
 };
 
 // ==========================================
@@ -527,6 +528,7 @@ const ProductCard = ({ product, openProductModal, closeCart, isFavorite = false,
         <div
             className={`pc pc--${variant} ${stock.key === "out" ? "is-out" : ""}`}
             style={{ "--pc-i": Math.min(index, 10) }}
+            data-reveal=""
         >
             <div className="pc-frame">
                 <div className="pc-media" onClick={handleClick} onScroll={handleMediaScroll}>
@@ -558,6 +560,13 @@ const ProductCard = ({ product, openProductModal, closeCart, isFavorite = false,
                     >
                         {ShopIcons.heart}
                     </button>
+                )}
+
+                {variant !== "rail" && (
+                    <div className="pc-peek" aria-hidden="true">
+                        <span className="pc-peek-no">N° {String(index + 1).padStart(2, "0")}</span>
+                        <span className="pc-peek-cta">İncele →</span>
+                    </div>
                 )}
 
                 {images.length > 1 && (
@@ -607,6 +616,85 @@ const ProductSkeleton = () => (
         </div>
     </div>
 );
+
+// ==========================================
+// ALICCI İMZASI: yüklenme animasyonu
+// Harfler tek tek yükselir, ince çizgi çizilir, perde yukarı kalkar.
+// Oturum başına bir kez gösterilir; dokununca geçilebilir; en geç 3.2 sn sürer.
+// ==========================================
+const INTRO_SEEN_KEY = "alicciIntroSeen";
+const INTRO_MIN_MS = 900;
+const INTRO_MAX_MS = 3200;
+const BRAND_LETTERS = "ALICCI".split("");
+
+const BrandLoader = ({ ready }) => {
+    const [phase, setPhase] = useState(() => {
+        try {
+            if (sessionStorage.getItem(INTRO_SEEN_KEY)) return "off";
+        } catch (e) {
+            /* sessionStorage kapalıysa animasyon her açılışta oynar */
+        }
+        if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return "off";
+        return "on";
+    });
+    const [minElapsed, setMinElapsed] = useState(false);
+
+    const isDark = (() => {
+        try {
+            return localStorage.getItem("darkMode") === "true";
+        } catch (e) {
+            return false;
+        }
+    })();
+
+    useEffect(() => {
+        if (phase !== "on") return undefined;
+        const minTimer = setTimeout(() => setMinElapsed(true), INTRO_MIN_MS);
+        const maxTimer = setTimeout(() => setPhase("out"), INTRO_MAX_MS);
+        return () => {
+            clearTimeout(minTimer);
+            clearTimeout(maxTimer);
+        };
+    }, [phase]);
+
+    useEffect(() => {
+        if (phase === "on" && minElapsed && ready) setPhase("out");
+    }, [phase, minElapsed, ready]);
+
+    useEffect(() => {
+        if (phase !== "out") return undefined;
+        try {
+            sessionStorage.setItem(INTRO_SEEN_KEY, "1");
+        } catch (e) {
+            /* yoksay */
+        }
+        const doneTimer = setTimeout(() => setPhase("off"), 900);
+        return () => clearTimeout(doneTimer);
+    }, [phase]);
+
+    if (phase === "off") return null;
+
+    return (
+        <div
+            className={`brand-loader ${phase === "out" ? "is-leaving" : ""} ${isDark ? "is-dark" : ""}`}
+            role="status"
+            aria-label="ALICCI yükleniyor"
+            onClick={() => setPhase((current) => (current === "on" ? "out" : current))}
+        >
+            <div className="brand-loader-inner">
+                <div className="brand-loader-word" aria-hidden="true">
+                    {BRAND_LETTERS.map((letter, i) => (
+                        <span key={i} className="brand-loader-mask">
+                            <span className="brand-loader-letter" style={{ "--i": i }}>{letter}</span>
+                        </span>
+                    ))}
+                </div>
+                <div className="brand-loader-rule" aria-hidden="true"><span /></div>
+                <div className="brand-loader-note" aria-hidden="true">Sessiz Lüks</div>
+            </div>
+        </div>
+    );
+};
 
 function App() {
     const [products, setProducts] = useState([]);
@@ -878,6 +966,31 @@ function App() {
         window.addEventListener("storage", onStorage);
         return () => window.removeEventListener("storage", onStorage);
     }, []);
+
+    // Kaydırınca ortaya çıkan öğeler: [data-reveal] olanlar görünür alana girince data-in alır.
+    // (React'in yönetmediği bir öznitelik olduğu için yeniden render'larda silinmez.)
+    useEffect(() => {
+        const nodes = Array.from(document.querySelectorAll("[data-reveal]:not([data-in])"));
+        if (nodes.length === 0) return undefined;
+        const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        if (reduceMotion || !("IntersectionObserver" in window)) {
+            nodes.forEach((node) => node.setAttribute("data-in", ""));
+            return undefined;
+        }
+        const observer = new IntersectionObserver(
+            (entries) => {
+                entries.forEach((entry) => {
+                    if (entry.isIntersecting) {
+                        entry.target.setAttribute("data-in", "");
+                        observer.unobserve(entry.target);
+                    }
+                });
+            },
+            { threshold: 0.12, rootMargin: "0px 0px -6% 0px" }
+        );
+        nodes.forEach((node) => observer.observe(node));
+        return () => observer.disconnect();
+    }, [products, visibleProducts, favoriteProducts, recentProducts, isLoading]);
 
     // Filtre çekmecesi: ESC ile kapanır, arka plan kaymaz, odak taşınır
     useEffect(() => {
@@ -1728,6 +1841,7 @@ function App() {
 
     return (
         <>
+            <BrandLoader ready={!isLoading} />
             <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
 
             <style>{`
@@ -2949,6 +3063,79 @@ function App() {
                     })()}
                 </section>
 
+                {(() => {
+                    // Editoryal bölüm: mevcut ürün görselleriyle asimetrik bir kompozisyon
+                    const pieces = [];
+                    products.forEach((p) => {
+                        const imgs = Array.isArray(p.image) ? p.image : [];
+                        if (imgs[0]) pieces.push({ src: imgs[0], product: p });
+                    });
+                    if (pieces.length === 0) return null;
+                    const big = pieces[0];
+                    let small = pieces.length > 1 ? pieces[1] : null;
+                    if (!small && Array.isArray(big.product.image) && big.product.image[1]) {
+                        small = { src: big.product.image[1], product: big.product };
+                    }
+                    const caption = (piece, no) => (
+                        <figcaption className="ed-caption">
+                            <span className="ed-caption-no">N° {no}</span>
+                            <span className="ed-caption-name">{piece.product.name}</span>
+                        </figcaption>
+                    );
+                    return (
+                        <section id="manifesto" className="ed-manifesto" aria-label="ALICCI">
+                            <div className="ed-grid">
+                                <div className="ed-copy">
+                                    <div className="ed-eyebrow" data-reveal="">N° 01 — Sessiz Lüks</div>
+                                    <h2 className="ed-title" data-reveal="mask">
+                                        <span className="ed-line"><span style={{ "--l": 0 }}>Sadelik</span></span>{" "}
+                                        <span className="ed-line"><span style={{ "--l": 1 }}>bir tavırdır.</span></span>
+                                    </h2>
+                                    <p className="ed-text" data-reveal="" style={{ "--rd": "260ms" }}>
+                                        Temiz çizgiler, premium dokular ve modern bir siluet.
+                                    </p>
+                                    <button
+                                        type="button"
+                                        className="ed-link"
+                                        data-reveal=""
+                                        style={{ "--rd": "360ms" }}
+                                        onClick={() => handleNavLinkClick("products")}
+                                    >
+                                        Koleksiyonu Keşfet
+                                        {ShopIcons.arrow}
+                                    </button>
+                                </div>
+
+                                <figure className="ed-figure ed-figure--tall" data-reveal="clip">
+                                    <button
+                                        type="button"
+                                        className="ed-media"
+                                        aria-label={`${big.product.name} ürününü incele`}
+                                        onClick={() => openProductModal(big.product)}
+                                    >
+                                        <img src={big.src} alt={big.product.name} loading="lazy" decoding="async" draggable="false" />
+                                    </button>
+                                    {caption(big, "01")}
+                                </figure>
+
+                                {small && (
+                                    <figure className="ed-figure ed-figure--small" data-reveal="clip" style={{ "--rd": "180ms" }}>
+                                        <button
+                                            type="button"
+                                            className="ed-media"
+                                            aria-label={`${small.product.name} ürününü incele`}
+                                            onClick={() => openProductModal(small.product)}
+                                        >
+                                            <img src={small.src} alt={small.product.name} loading="lazy" decoding="async" draggable="false" />
+                                        </button>
+                                        {caption(small, "02")}
+                                    </figure>
+                                )}
+                            </div>
+                        </section>
+                    );
+                })()}
+
                 {recentProducts.length > 0 && (
                     <section id="recently-viewed" className="shop-collection" aria-label="Son görüntülenen ürünler">
                         <div className="shop-shell">
@@ -2975,7 +3162,7 @@ function App() {
                 )}
 
                 <section id="products" className="products">
-                    <h3>Ürünlerimiz</h3>
+                    <h3 data-reveal="">Ürünlerimiz</h3>
                     <div className="shop-shell">
                         <div className="shop-toolbar">
                             <div className="shop-search">
@@ -3286,6 +3473,10 @@ function App() {
                         <p style={{ fontSize: '11px', marginTop: '10px', color: '#777' }}>7/24 aktif canlı destek.</p>
                     </div>
 
+                </div>
+
+                <div className="ed-ghost" aria-hidden="true" data-reveal="clip">
+                    <div className="ed-ghost-text">ALICCI</div>
                 </div>
 
                 <div className="footer-bottom">
