@@ -5990,33 +5990,6 @@ html body nav h1 {
     transform: scale(0.98);
 }
 
-/* Mobil menü: bağlantılar sırayla içeri kayar */
-@keyframes navItemIn {
-    from {
-        opacity: 0;
-        transform: translateX(18px);
-    }
-    to {
-        opacity: 1;
-        transform: none;
-    }
-}
-
-@media (max-width: 768px) {
-    html body nav ul.nav-menu.open li {
-        animation: navItemIn 0.65s var(--shop-ease) both;
-    }
-
-    html body nav ul.nav-menu.open li:nth-child(1) { animation-delay: 0.12s; }
-    html body nav ul.nav-menu.open li:nth-child(2) { animation-delay: 0.17s; }
-    html body nav ul.nav-menu.open li:nth-child(3) { animation-delay: 0.22s; }
-    html body nav ul.nav-menu.open li:nth-child(4) { animation-delay: 0.27s; }
-    html body nav ul.nav-menu.open li:nth-child(5) { animation-delay: 0.32s; }
-    html body nav ul.nav-menu.open li:nth-child(6) { animation-delay: 0.37s; }
-    html body nav ul.nav-menu.open li:nth-child(7) { animation-delay: 0.42s; }
-    html body nav ul.nav-menu.open li:nth-child(8) { animation-delay: 0.47s; }
-}
-
 /* ---------- Mobil düzen ---------- */
 @media (max-width: 900px) {
     .ed-copy {
@@ -6116,7 +6089,935 @@ html body nav h1 {
         transition: none !important;
     }
 
-    html body nav ul.nav-menu.open li {
+}
+
+
+/* =====================================================================
+   MOBİL SEPET + MOBİL HAMBURGER MENÜ
+   Markanın dili korunur: perde (clip-path), N° numaralandırma, ince çizgi,
+   Cormorant Garamond + Inter, siyah/beyaz/gri.
+   Yeni öğeler masaüstünde gizlidir; masaüstü görünümü değişmez.
+   NOT: Genel "span { color:#444; font-size:1rem }" kuralı her span'i etkilediği
+   için span kullanan sınıflarda font/renk açıkça tanımlıdır.
+   ===================================================================== */
+
+/* ---------- Masaüstünde yeni öğeler görünmez ---------- */
+.cp-eyebrow,
+.cp-empty,
+.cp-summary,
+.cp-thumb,
+.cp-meta,
+.cp-controls,
+.menu-head,
+.menu-cart-ico,
+.menu-cart-label,
+.menu-cart-count {
+    display: none;
+}
+
+.cp-size-paren {
+    font: inherit;
+    color: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+}
+
+@media (min-width: 769px) {
+    html body nav ul.nav-menu.nav-menu li.menu-head {
+        display: none !important;
+    }
+}
+
+@keyframes menuCurtainIn {
+    from { clip-path: inset(100% 0 0 0); }
+    to { clip-path: inset(0 0 0 0); }
+}
+
+@keyframes menuCurtainOut {
+    from { clip-path: inset(0 0 0 0); }
+    to { clip-path: inset(0 0 100% 0); }
+}
+
+@keyframes menuLinkIn {
+    from {
+        opacity: 0;
+        transform: translateY(22px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@media (max-width: 768px) {
+
+    /* Menü ya da sepet açıkken sohbet balonu üstlere binmez.
+       Arka plan kilidi mevcut body.no-scroll ile sağlanır. html'e overflow:hidden VERİLMEZ:
+       verilirse body kendi kaydırma kutusu olur ve position:sticky navbar yapışmayı bırakır. */
+    html.shop-overlay-open .chatbot-container {
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+    }
+
+    /* Bildirim (toast) sepet/menü açıkken ödenecek tutarın ve ödeme düğmelerinin üstüne binmesin */
+    html.shop-overlay-open .toast-container {
+        top: calc(74px + env(safe-area-inset-top, 0px));
+        bottom: auto;
+        left: 16px;
+        right: 16px;
+        align-items: center;
+    }
+
+    /* Arka plan dokunmatik kaydırmayı panele geçirmesin (iOS body overflow:hidden'a her zaman uymaz) */
+    html.shop-overlay-open .menu-backdrop,
+    html.shop-overlay-open .cart-backdrop {
+        touch-action: none;
+    }
+
+    /* =================== HAMBURGER MENÜ =================== */
+    html body nav ul.nav-menu.nav-menu {
+        touch-action: pan-y;
+        top: 0 !important;
+        bottom: auto !important;
+        left: 0 !important;
+        right: auto !important;
+        width: min(88vw, 400px) !important;
+        height: 100vh !important;
+        height: 100dvh !important;
+        padding: 0 !important;
+        overflow-x: hidden !important;
+        overflow-y: auto !important;
+        overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+        background-color: var(--shop-surface) !important;
+        color: var(--shop-ink) !important;
+        border-right: 1px solid var(--shop-line);
+        box-shadow: none !important;
+        transform: none !important;
+        opacity: 1 !important;
+        visibility: hidden !important;
+        clip-path: inset(100% 0 0 0);
+        transition: none !important;
+        counter-reset: menuno;
+    }
+
+    html body nav ul.nav-menu.nav-menu::-webkit-scrollbar {
+        display: none;
+    }
+
+    /* Perde yukarıdan aşağıya değil, aşağıdan yukarı açılır; kapanırken yukarı kalkar (yükleme animasyonuyla aynı dil) */
+    html body nav ul.nav-menu.nav-menu.open {
+        visibility: visible !important;
+        clip-path: inset(0 0 0 0);
+        /* Mevcut ".nav-menu.open { animation: none !important }" kuralını yenmek için !important */
+        animation: menuCurtainIn 0.75s cubic-bezier(0.76, 0, 0.24, 1) both !important;
+    }
+
+    html body nav ul.nav-menu.nav-menu.open.closing {
+        animation: menuCurtainOut 0.32s cubic-bezier(0.7, 0, 0.84, 0) both !important;
+    }
+
+    /* Üst şerit: marka + kapatma */
+    html body nav ul.nav-menu.nav-menu li.menu-head {
+        display: flex !important;
+        align-items: center;
+        justify-content: space-between;
+        flex: none;
+        padding: calc(14px + env(safe-area-inset-top, 0px)) 14px 10px 22px !important;
+        border: 0 !important;
+        background: transparent !important;
+        cursor: default !important;
+    }
+
+    html body nav ul.nav-menu.nav-menu li.menu-head:hover {
+        background: transparent !important;
+    }
+
+    .menu-head-brand {
+        font-family: 'Cormorant Garamond', serif;
+        font-weight: 700;
+        font-size: 1.45rem;
+        line-height: 1;
+        letter-spacing: 0.16em;
+        color: var(--shop-ink);
+    }
+
+    html body nav .menu-close {
+        appearance: none;
+        -webkit-appearance: none;
+        display: grid;
+        place-items: center;
+        width: 44px;
+        height: 44px;
+        margin: 0;
+        padding: 0;
+        border: 1px solid var(--shop-line);
+        border-radius: 50%;
+        background: transparent;
+        cursor: pointer;
+        transition: background-color 0.25s ease, transform 0.4s var(--shop-ease);
+    }
+
+    /* Mevcut "nav button" renk kuralları (karanlık modda #333) bunu eziyordu: özgüllük + !important */
+    html body nav ul.nav-menu.nav-menu li.menu-head .menu-close {
+        color: var(--shop-ink) !important;
+        border-color: var(--shop-line) !important;
+        background-color: transparent !important;
+    }
+
+    html body nav .menu-close:active {
+        transform: scale(0.92);
+        background: var(--shop-soft);
+    }
+
+    .menu-close svg {
+        width: 18px;
+        height: 18px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.6;
+        stroke-linecap: round;
+    }
+
+    /* Bağlantılar: büyük serif + N° numarası */
+    html body nav ul.nav-menu.nav-menu li:not(.menu-head):not(.mobile-cart-button):not(.mobile-theme-toggle) {
+        counter-increment: menuno;
+        display: flex !important;
+        align-items: center;
+        flex: none;
+        gap: 14px;
+        padding: 13px 22px !important;
+        border: 0 !important;
+        background: transparent !important;
+        font-family: 'Cormorant Garamond', serif !important;
+        font-weight: 600 !important;
+        font-size: clamp(1.95rem, 8.6vw, 2.6rem) !important;
+        line-height: 1.05 !important;
+        letter-spacing: -0.012em !important;
+        color: var(--shop-ink) !important;
+        transition: opacity 0.25s ease !important;
+    }
+
+    html body nav ul.nav-menu.nav-menu li:not(.menu-head):not(.mobile-cart-button):not(.mobile-theme-toggle)::before {
+        content: "N° " counter(menuno, decimal-leading-zero);
+        flex: none;
+        min-width: 4em;
+        font-family: 'Inter', sans-serif;
+        font-weight: 500;
+        font-size: 10.5px;
+        line-height: 1;
+        letter-spacing: 0.2em;
+        text-transform: uppercase;
+        color: var(--shop-muted);
+    }
+
+    html body nav ul.nav-menu.nav-menu li:not(.menu-head):not(.mobile-cart-button):not(.mobile-theme-toggle):active {
+        opacity: 0.55;
+    }
+
+    /* Favoriler sayacı menüde de okunaklı */
+    html body nav ul.nav-menu.nav-menu li .nav-fav-count {
+        margin-left: 0;
+        align-self: center;
+    }
+
+    /* Sepet satırı: ikon + ad + sayı rozeti, altta sabit */
+    html body nav ul.nav-menu.nav-menu li.mobile-cart-button {
+        display: flex !important;
+        align-items: center;
+        flex: none;
+        gap: 0;
+        margin: auto 0 0 !important;
+        padding: 18px 22px !important;
+        border: 0 !important;
+        border-top: 1px solid var(--shop-line) !important;
+        background: transparent !important;
+        /* Masaüstü metni (düz metin düğümü) mobilde görünmez; aynı bilgiyi gizli olmayan metin olarak
+           ekran okuyucu okur. Görünen etiket ve rozet ayrı öğelerdir. */
+        font-size: 0 !important;
+        line-height: 1 !important;
+        color: var(--shop-ink) !important;
+    }
+
+    html body nav ul.nav-menu.nav-menu li.mobile-cart-button::after {
+        content: "→";
+        margin-left: 12px;
+        font-family: 'Inter', sans-serif;
+        font-size: 16px;
+        letter-spacing: 0;
+    }
+
+    html body nav ul.nav-menu.nav-menu li.mobile-cart-button .menu-cart-ico {
+        display: block;
+        flex: none;
+        width: 22px;
+        height: 22px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.5;
+        stroke-linejoin: round;
+        stroke-linecap: round;
+    }
+
+    html body nav ul.nav-menu.nav-menu li.mobile-cart-button .menu-cart-label {
+        display: block;
+        flex: 1;
+        min-width: 0;
+        margin-left: 12px;
+        font-family: 'Inter', sans-serif;
+        font-weight: 500;
+        font-size: 12.5px;
+        line-height: 1;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+        color: var(--shop-ink);
+    }
+
+    html body nav ul.nav-menu.nav-menu li.mobile-cart-button .menu-cart-count {
+        display: inline-grid;
+        place-items: center;
+        min-width: 26px;
+        height: 26px;
+        margin-left: 12px;
+        padding: 0 8px;
+        border-radius: 13px;
+        background: var(--shop-solid);
+        color: var(--shop-solid-ink);
+        font-family: 'Inter', sans-serif;
+        font-weight: 500;
+        font-size: 12px;
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    html body nav ul.nav-menu.nav-menu li.mobile-theme-toggle {
+        flex: none;
+        margin: 0 !important;
+        padding: 16px 22px calc(18px + env(safe-area-inset-bottom, 0px)) !important;
+        border: 0 !important;
+        border-top: 1px solid var(--shop-line) !important;
+        background: transparent !important;
+        font-family: 'Inter', sans-serif !important;
+        font-weight: 400 !important;
+        font-size: 13px !important;
+        letter-spacing: 0.04em !important;
+        text-transform: none;
+        color: var(--shop-muted) !important;
+    }
+
+    /* Bağlantılar sırayla yükselir (perde açıldıktan hemen sonra) */
+    html body nav ul.nav-menu.nav-menu.open:not(.closing) li {
+        animation: menuLinkIn 0.85s var(--shop-ease) both;
+    }
+
+    html body nav ul.nav-menu.nav-menu.open:not(.closing) li:nth-child(1) { animation-delay: 0.30s; }
+    html body nav ul.nav-menu.nav-menu.open:not(.closing) li:nth-child(2) { animation-delay: 0.36s; }
+    html body nav ul.nav-menu.nav-menu.open:not(.closing) li:nth-child(3) { animation-delay: 0.42s; }
+    html body nav ul.nav-menu.nav-menu.open:not(.closing) li:nth-child(4) { animation-delay: 0.48s; }
+    html body nav ul.nav-menu.nav-menu.open:not(.closing) li:nth-child(5) { animation-delay: 0.54s; }
+    html body nav ul.nav-menu.nav-menu.open:not(.closing) li:nth-child(6) { animation-delay: 0.60s; }
+    html body nav ul.nav-menu.nav-menu.open:not(.closing) li:nth-child(7) { animation-delay: 0.66s; }
+    html body nav ul.nav-menu.nav-menu.open:not(.closing) li:nth-child(8) { animation-delay: 0.72s; }
+    html body nav ul.nav-menu.nav-menu.open:not(.closing) li:nth-child(9) { animation-delay: 0.78s; }
+
+    /* =================== SEPET =================== */
+    html body .cart-panel {
+        top: 0 !important;
+        bottom: 0 !important;
+        height: auto !important;
+        display: flex !important;
+        flex-direction: column !important;
+        padding: 0 22px calc(14px + env(safe-area-inset-bottom, 0px)) !important;
+        overflow: hidden !important;
+        touch-action: none;
+    }
+
+    html body .cart-panel > .cp-eyebrow {
+        display: flex;
+        align-items: center;
+        flex: none;
+        gap: 12px;
+        margin: calc(24px + env(safe-area-inset-top, 0px)) 0 0;
+        font-family: 'Inter', sans-serif;
+        font-weight: 500;
+        font-size: 10.5px;
+        line-height: 1;
+        letter-spacing: 0.24em;
+        text-transform: uppercase;
+        color: var(--shop-muted);
+    }
+
+    html body .cart-panel > .cp-eyebrow::before {
+        content: "";
+        flex: none;
+        width: 28px;
+        height: 1px;
+        background: currentColor;
+    }
+
+    html body .cart-panel > h3 {
+        flex: none;
+        margin: 14px 0 0 !important;
+        padding: 0 0 16px !important;
+        font-size: 2.15rem !important;
+        font-weight: 600;
+        line-height: 1 !important;
+        letter-spacing: -0.012em;
+        color: var(--shop-ink);
+        border-bottom: 1px solid var(--shop-line) !important;
+    }
+
+    html body .cart-panel > ul.cp-list {
+        flex: 1 1 auto;
+        min-height: 0;
+        margin: 0 -22px !important;
+        padding: 0 22px !important;
+        overflow-x: hidden;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+        touch-action: pan-y;
+        display: block;
+    }
+
+    html body .cart-panel > ul.cp-list::-webkit-scrollbar {
+        display: none;
+    }
+
+    html body .cart-panel > ul.cp-list--empty {
+        display: none;
+    }
+
+    /* Ürün satırı: görsel | bilgi / adet + tutar / kaldır */
+    html body .cart-panel ul.cp-list > li {
+        display: grid !important;
+        grid-template-columns: 84px minmax(0, 1fr);
+        grid-template-areas:
+            "thumb info"
+            "thumb ctrl"
+            "thumb rm";
+        column-gap: 16px;
+        row-gap: 12px;
+        align-items: start;
+        justify-content: stretch;
+        min-width: 0;
+        padding: 18px 0 !important;
+        border-bottom: 1px solid var(--shop-line) !important;
+    }
+
+    html body .cart-panel ul.cp-list > li:last-child {
+        border-bottom: 0 !important;
+    }
+
+    /* Eski kural satırı 100px'e kırpıyordu (silme animasyonu için). Yeni satır daha uzun;
+       sınır 240px'e çıkarıldı ve silme (.removing) durumu aynı animasyonla korunuyor. */
+    html body .cart-panel ul.cp-list > li {
+        max-height: 240px !important;
+    }
+
+    html body .cart-panel ul.cp-list > li.removing {
+        max-height: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        border: 0 !important;
+    }
+
+    html body .cart-panel li .cp-thumb {
+        display: block;
+        grid-area: thumb;
+        width: 84px;
+        height: 112px;
+        object-fit: cover;
+        background: var(--shop-soft);
+        -webkit-user-drag: none;
+        user-select: none;
+    }
+
+    html body .cart-panel li .item-details {
+        grid-area: info;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        min-width: 0;
+    }
+
+    html body .cart-panel li .item-details > span:first-child {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        line-clamp: 2;
+        overflow: hidden;
+        overflow-wrap: anywhere;
+        font-family: 'Cormorant Garamond', serif !important;
+        font-weight: 600 !important;
+        font-size: 1.2rem !important;
+        line-height: 1.18 !important;
+        letter-spacing: 0;
+        color: var(--shop-ink);
+    }
+
+    html body .cart-panel li .cp-size-paren {
+        display: none;
+    }
+
+    html body .cart-panel li .cp-meta {
+        display: block;
+        font-family: 'Inter', sans-serif;
+        font-weight: 400;
+        font-size: 12px;
+        line-height: 1.4;
+        letter-spacing: 0.06em;
+        color: var(--shop-muted);
+    }
+
+    html body .cart-panel li .item-quantity {
+        display: none;
+    }
+
+    html body .cart-panel li .cp-controls {
+        grid-area: ctrl;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        min-width: 0;
+    }
+
+    html body .cart-panel li .cp-stepper {
+        display: inline-flex;
+        align-items: center;
+        height: 44px;
+        border: 1px solid var(--shop-line);
+    }
+
+    html body .cart-panel .cp-stepper .cp-step {
+        appearance: none;
+        -webkit-appearance: none;
+        display: grid;
+        place-items: center;
+        width: 44px !important;
+        height: 44px !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        border: 0 !important;
+        border-radius: 0 !important;
+        background: transparent !important;
+        color: var(--shop-ink) !important;
+        font-family: 'Inter', sans-serif !important;
+        font-weight: 400 !important;
+        font-size: 20px !important;
+        line-height: 1 !important;
+        letter-spacing: 0 !important;
+        text-transform: none !important;
+        transform: none !important;
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+        transition: background-color 0.2s ease !important;
+    }
+
+    html body .cart-panel .cp-stepper .cp-step:hover {
+        background: var(--shop-soft) !important;
+        transform: none !important;
+    }
+
+    html body .cart-panel .cp-stepper .cp-step:active {
+        background: var(--shop-line) !important;
+    }
+
+    html body .cart-panel .cp-stepper .cp-step:disabled {
+        opacity: 0.28;
+        cursor: not-allowed;
+        background: transparent !important;
+    }
+
+    html body .cart-panel .cp-qty {
+        min-width: 34px;
+        text-align: center;
+        font-family: 'Inter', sans-serif;
+        font-weight: 500;
+        font-size: 15px;
+        color: var(--shop-ink);
+        font-variant-numeric: tabular-nums;
+    }
+
+    html body .cart-panel .cp-line-price {
+        font-family: 'Inter', sans-serif;
+        font-weight: 600;
+        font-size: 15px;
+        white-space: nowrap;
+        color: var(--shop-ink);
+        font-variant-numeric: tabular-nums;
+    }
+
+    /* "Kaldır": × yerine okunur bir bağlantı; dokunma alanı 46px'e genişletilir */
+    html body .cart-panel li .remove-item-button {
+        grid-area: rm;
+        justify-self: start;
+        position: relative;
+        display: inline-flex !important;
+        align-items: center;
+        width: auto !important;
+        height: 28px !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        font-size: 0 !important;
+        line-height: 0 !important;
+        color: var(--shop-muted) !important;
+        background: none !important;
+        border: 0 !important;
+        transform: none !important;
+    }
+
+    html body .cart-panel li .remove-item-button::before {
+        content: "";
+        position: absolute;
+        inset: -9px -14px;
+    }
+
+    html body .cart-panel li .remove-item-button::after {
+        content: "Kaldır";
+        font-family: 'Inter', sans-serif;
+        font-weight: 400;
+        font-size: 12.5px;
+        line-height: 1;
+        letter-spacing: 0.04em;
+        text-decoration: underline;
+        text-underline-offset: 4px;
+    }
+
+    html body .cart-panel li .remove-item-button:hover,
+    html body .cart-panel li .remove-item-button:active {
+        color: var(--shop-ink) !important;
+        background: none !important;
+        transform: none !important;
+    }
+
+    /* Kupon: iOS yakınlaştırmasın diye 16px */
+    html body .cart-panel .coupon-container {
+        flex: none;
+        margin: 14px 0 0;
+        gap: 8px;
+    }
+
+    html body .cart-panel .coupon-container input {
+        height: 46px;
+        min-width: 0;
+        padding: 0 14px;
+        border: 1px solid var(--shop-line);
+        border-radius: 2px;
+        background: var(--shop-surface);
+        color: var(--shop-ink);
+        font-family: 'Inter', sans-serif;
+        font-size: 16px;
+    }
+
+    html body .cart-panel .coupon-container input:focus {
+        border-color: var(--shop-ink);
+    }
+
+    html body .cart-panel .coupon-btn {
+        height: 46px;
+        padding: 0 18px !important;
+        border-radius: 2px !important;
+        font-size: 11.5px !important;
+        letter-spacing: 0.14em !important;
+    }
+
+    /* Ara toplam / indirim / ödenecek tutar */
+    html body .cart-panel > .cp-summary {
+        display: block;
+        flex: none;
+        margin-top: 16px;
+        padding-top: 14px;
+        border-top: 1px solid var(--shop-line);
+    }
+
+    html body .cart-panel .cp-row {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 3px 0;
+        font-family: 'Inter', sans-serif;
+        font-weight: 400;
+        font-size: 13.5px;
+        color: var(--shop-muted);
+    }
+
+    html body .cart-panel .cp-row > span {
+        font: inherit;
+        color: inherit;
+        font-variant-numeric: tabular-nums;
+    }
+
+    html body .cart-panel .cp-row > span:last-child {
+        color: var(--shop-ink);
+        white-space: nowrap;
+    }
+
+    html body .cart-panel .cp-row--total {
+        margin-top: 8px;
+        padding-top: 12px;
+        border-top: 1px solid var(--shop-line);
+        font-family: 'Cormorant Garamond', serif;
+        font-weight: 600;
+        font-size: 1.6rem;
+        line-height: 1.1;
+        color: var(--shop-ink);
+    }
+
+    html body .cart-panel .cp-row--total > span {
+        font-family: 'Cormorant Garamond', serif;
+        font-size: 1.6rem;
+        font-weight: 600;
+        color: var(--shop-ink);
+    }
+
+    /* Eski tek satırlık toplam mobilde gizli (masaüstünde aynen durur) */
+    html body .cart-panel > .total {
+        display: none !important;
+    }
+
+    /* Ödeme düğmeleri: altta sabit, her zaman erişilebilir */
+    html body .cart-panel > button:not(.close-modal) {
+        flex: none;
+        width: 100% !important;
+        height: 50px;
+        margin: 10px 0 0 !important;
+        padding: 0 16px !important;
+        border-radius: 2px !important;
+        font-size: 12.5px !important;
+        line-height: 1;
+        letter-spacing: 0.16em !important;
+        transform: none !important;
+    }
+
+    html body .cart-panel > button:not(.close-modal):not(.secondary-checkout-btn) {
+        margin-top: 12px !important;
+        background: var(--shop-solid) !important;
+        color: var(--shop-solid-ink) !important;
+    }
+
+    html body .cart-panel > button:not(.close-modal):not(.secondary-checkout-btn):disabled {
+        opacity: 0.6;
+    }
+
+    html body .cart-panel > .secondary-checkout-btn {
+        height: 46px;
+    }
+
+    html body .cart-panel > .close-modal-small {
+        position: absolute !important;
+        top: calc(10px + env(safe-area-inset-top, 0px)) !important;
+        right: 8px !important;
+        z-index: 3;
+        width: 44px !important;
+        height: 44px !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        font-family: 'Inter', sans-serif !important;
+        font-weight: 200 !important;
+        font-size: 34px !important;
+        line-height: 1 !important;
+        letter-spacing: 0 !important;
+        border-radius: 50% !important;
+        background: transparent !important;
+        color: var(--shop-ink) !important;
+    }
+
+    html body .cart-panel > .close-modal-small:hover {
+        background: var(--shop-soft) !important;
+    }
+
+    /* Boş sepet */
+    html body .cart-panel > .cp-empty {
+        position: relative;
+        display: flex;
+        flex: 1 1 auto;
+        flex-direction: column;
+        justify-content: center;
+        min-height: 0;
+        padding-bottom: 6vh;
+        overflow: hidden;
+    }
+
+    html body .cart-panel .cp-empty-title {
+        position: relative;
+        z-index: 1;
+        font-family: 'Cormorant Garamond', serif;
+        font-weight: 600;
+        font-size: clamp(3.4rem, 17vw, 4.6rem);
+        line-height: 0.95;
+        letter-spacing: -0.02em;
+        color: var(--shop-ink);
+    }
+
+    html body .cart-panel .cp-empty-text {
+        position: relative;
+        z-index: 1;
+        max-width: 26ch;
+        margin-top: 22px;
+        font-family: 'Inter', sans-serif;
+        font-weight: 400;
+        font-size: 15px;
+        line-height: 1.6;
+        color: var(--shop-muted);
+    }
+
+    html body .cart-panel .cp-empty-cta {
+        appearance: none;
+        -webkit-appearance: none;
+        position: relative;
+        z-index: 1;
+        align-self: flex-start;
+        display: inline-flex;
+        align-items: center;
+        gap: 14px;
+        width: auto !important;
+        height: auto;
+        margin: 30px 0 0 !important;
+        padding: 12px 0 10px !important;
+        border: 0 !important;
+        border-bottom: 1px solid var(--shop-ink) !important;
+        border-radius: 0 !important;
+        background: none !important;
+        color: var(--shop-ink) !important;
+        font-family: 'Inter', sans-serif;
+        font-weight: 500;
+        font-size: 12px;
+        line-height: 1;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+        transform: none !important;
+    }
+
+    html body .cart-panel .cp-empty-cta:hover {
+        background: none !important;
+        transform: none !important;
+    }
+
+    html body .cart-panel .cp-empty-cta .shop-ico {
+        transition: transform 0.55s var(--shop-ease);
+    }
+
+    html body .cart-panel .cp-empty-cta:active .shop-ico {
+        transform: translateX(6px);
+    }
+
+    /* Kırpılmış çizgisel ALICCI: boş sepete marka imzası */
+    html body .cart-panel > .cp-empty::after {
+        content: "ALICCI";
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: -0.2em;
+        font-family: 'Cormorant Garamond', serif;
+        font-weight: 700;
+        font-size: 21vw;
+        line-height: 1;
+        letter-spacing: 0.03em;
+        text-align: center;
+        white-space: nowrap;
+        color: transparent;
+        -webkit-text-stroke: 1px var(--shop-line);
+        pointer-events: none;
+        user-select: none;
+    }
+}
+
+/* Düşük ekran yüksekliği (küçük telefonlar): her şey sıkışmadan sığsın */
+@media (max-width: 768px) and (max-height: 700px) {
+    html body nav ul.nav-menu.nav-menu li:not(.menu-head):not(.mobile-cart-button):not(.mobile-theme-toggle) {
+        padding: 9px 22px !important;
+        font-size: clamp(1.6rem, 7.2vw, 2.1rem) !important;
+    }
+
+    html body nav ul.nav-menu.nav-menu li.mobile-cart-button {
+        padding: 14px 22px !important;
+    }
+
+    html body nav ul.nav-menu.nav-menu li.mobile-theme-toggle {
+        padding-top: 12px !important;
+    }
+
+    html body .cart-panel > .cp-eyebrow {
+        margin-top: calc(18px + env(safe-area-inset-top, 0px));
+    }
+
+    html body .cart-panel > h3 {
+        margin-top: 10px !important;
+        padding-bottom: 12px !important;
+        font-size: 1.75rem !important;
+    }
+
+    html body .cart-panel ul.cp-list > li {
+        grid-template-columns: 72px minmax(0, 1fr);
+        column-gap: 14px;
+        row-gap: 8px;
+        padding: 14px 0 !important;
+    }
+
+    html body .cart-panel li .cp-thumb {
+        width: 72px;
+        height: 96px;
+    }
+
+    html body .cart-panel .coupon-container {
+        margin-top: 10px;
+    }
+
+    html body .cart-panel .coupon-container input,
+    html body .cart-panel .coupon-btn {
+        height: 42px;
+    }
+
+    html body .cart-panel > .cp-summary {
+        margin-top: 10px;
+        padding-top: 10px;
+    }
+
+    html body .cart-panel .cp-row--total,
+    html body .cart-panel .cp-row--total > span {
+        font-size: 1.4rem;
+    }
+
+    html body .cart-panel > button:not(.close-modal) {
+        height: 46px;
+        margin-top: 8px !important;
+    }
+
+    html body .cart-panel > .secondary-checkout-btn {
+        height: 42px;
+    }
+}
+
+/* Yatay telefon: panel bütün olarak kayar, düğmelere kaydırarak ulaşılır */
+@media (max-width: 900px) and (max-height: 520px) {
+    html body .cart-panel {
+        overflow-y: auto !important;
+        touch-action: pan-y;
+    }
+
+    html body .cart-panel > ul.cp-list {
+        flex: none;
+        margin: 0 !important;
+        padding: 0 !important;
+        overflow: visible;
+    }
+
+    html body .cart-panel > .cp-empty {
+        flex: none;
+        min-height: 300px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html body nav ul.nav-menu.nav-menu.open,
+    html body nav ul.nav-menu.nav-menu.open.closing,
+    html body nav ul.nav-menu.nav-menu.open:not(.closing) li {
         animation: none !important;
     }
 }
