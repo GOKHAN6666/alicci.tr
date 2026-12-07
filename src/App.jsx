@@ -1282,6 +1282,13 @@ function App() {
         return () => window.removeEventListener("scroll", onScroll);
     }, []);
 
+    // Menü ya da sepet açıkken sohbet balonu üstlerine binmesin, arka plan kaymasın (CSS sınıfı)
+    useEffect(() => {
+        const root = document.documentElement;
+        root.classList.toggle("shop-overlay-open", Boolean(isCartOpen || isMobileMenuOpen));
+        return () => root.classList.remove("shop-overlay-open");
+    }, [isCartOpen, isMobileMenuOpen]);
+
     // SCROLL ENGELLEME (no-scroll) EFEKTİ
     useEffect(() => {
         const isAnyModalOpen = selectedProduct || showOrderOptionsModal || showConfirmationModal || showTrackingModal || isCartOpen || isMobileMenuOpen || showSizeCalcModal || isSizeCalcClosing || showIyzicoModal || isIyzicoClosing || activeLegalModal;
@@ -1473,6 +1480,26 @@ function App() {
             setRemovingId(null);
             showToast("Ürün sepetten kaldırıldı.");
         }, 400);
+    };
+
+    // --- Sepet arayüzü yardımcıları (yalnızca gösterim + adet düğmeleri) ---
+    // changeCartQuantity: sepetteki satırın adedini 1..99 arasında değiştirir.
+    // handleAddToCart / removeFromCart / getTotalPrice / ödeme mantığı AYNEN korunur;
+    // toplam ve ödeme zaten cartItems üzerinden hesaplandığı için yeni adet kendiliğinden yansır.
+    const changeCartQuantity = (itemToChange, delta) => {
+        setCartItems((prev) =>
+            prev.map((item) =>
+                item.id === itemToChange.id && item.size === itemToChange.size
+                    ? { ...item, quantity: Math.min(99, Math.max(1, item.quantity + delta)) }
+                    : item
+            )
+        );
+    };
+
+    const formatTL = (value) => {
+        const n = Number(value);
+        if (!Number.isFinite(n)) return String(value);
+        return Number.isInteger(n) ? String(n) : n.toFixed(2);
     };
 
     const closeCart = () => {
@@ -2803,6 +2830,12 @@ function App() {
             <nav className={`${isNavScrolled ? "nav-scrolled" : ""} ${(selectedProduct || showOrderOptionsModal || showConfirmationModal || showTrackingModal || isCartOpen || showSizeCalcModal || isSizeCalcClosing || showIyzicoModal || isIyzicoClosing || activeLegalModal) ? "nav-under-overlay" : ""}`.trim()}>
                 <h1>ALICCI</h1>
                 <ul className={`nav-menu ${isMobileMenuOpen ? "open" : ""} ${isMobileMenuClosing ? "closing" : ""}`}>
+                    <li className="menu-head">
+                        <span className="menu-head-brand">ALICCI</span>
+                        <button type="button" className="menu-close" aria-label="Menüyü kapat" onClick={(e) => { e.stopPropagation(); closeMobileMenu(); }}>
+                            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18" /></svg>
+                        </button>
+                    </li>
                     <li onClick={() => handleNavLinkClick("home")}>Ana Sayfa</li>
                     <li onClick={() => handleNavLinkClick("products")}>Ürünler</li>
                     <li onClick={() => favoriteProducts.length > 0
@@ -2820,6 +2853,9 @@ function App() {
                         else setIsCartOpen(true);
                         closeMobileMenu();
                     }}>
+                        <svg className="menu-cart-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 8h12l-1 12H7L6 8z" /><path d="M9 8V6a3 3 0 0 1 6 0v2" /></svg>
+                        <span className="menu-cart-label" aria-hidden="true">Sepetim</span>
+                        {cartItems.length > 0 && <span className="menu-cart-count" aria-hidden="true">{cartItems.length}</span>}
                         Sepetim {cartItems.length > 0 && `(${cartItems.length})`}
                     </li>
                     <li className="mobile-theme-toggle" onClick={toggleDarkMode}>
@@ -2831,7 +2867,7 @@ function App() {
                     <button className="theme-toggle-btn" onClick={toggleDarkMode}>
                         {isDarkMode ? "☀️" : "🌙"}
                     </button>
-                    <div className="hamburger" onClick={toggleMobileMenu}>
+                    <div className="hamburger" onClick={toggleMobileMenu} role="button" aria-label="Menüyü aç veya kapat" aria-expanded={isMobileMenuOpen}>
                         <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                             <line x1="3" y1="12" x2="21" y2="12"></line>
                             <line x1="3" y1="6" x2="21" y2="6"></line>
@@ -2875,26 +2911,82 @@ function App() {
             )}
 
             <div className={`cart-panel ${isCartOpen ? "open" : ""} ${isCartClosing ? "closing" : ""}`}>
+                <div className="cp-eyebrow">Sepet{cartItems.length > 0 ? ` · ${cartItems.length} ürün` : ""}</div>
                 <h3>Sepetiniz</h3>
-                <ul>
+                <ul className={cartItems.length === 0 ? "cp-list cp-list--empty" : "cp-list"}>
                     {cartItems.length === 0 ? (
                         <p>Sepetinizde ürün bulunmamaktadır.</p>
                     ) : (
                         cartItems.map((item, index) => (
                             <li key={`${item.id}-${item.size}-${index}`} className={removingId === `${item.id}-${item.size}` ? 'removing' : ''}>
+                                <img
+                                    className="cp-thumb"
+                                    src={(Array.isArray(item.image) && item.image[0]) || "/logo.png"}
+                                    alt=""
+                                    loading="lazy"
+                                    decoding="async"
+                                    draggable="false"
+                                />
                                 <div className="item-details">
-                                    <span>{item.name} ({item.size})</span>
+                                    <span>{item.name}<span className="cp-size-paren"> ({item.size})</span></span>
+                                    <span className="cp-meta">Beden {item.size} · {item.price} TL</span>
                                     <span className="item-quantity">
                                         Adet: {item.quantity} x {item.price} TL
                                     </span>
                                 </div>
-                                <button className="remove-item-button" onClick={() => removeFromCart(item)}>
+                                <div className="cp-controls">
+                                    <div className="cp-stepper" role="group" aria-label={`${item.name} adedi`}>
+                                        <button
+                                            type="button"
+                                            className="cp-step"
+                                            aria-label="Adedi azalt"
+                                            disabled={item.quantity <= 1}
+                                            onClick={() => changeCartQuantity(item, -1)}
+                                        >
+                                            &minus;
+                                        </button>
+                                        <span className="cp-qty" aria-live="polite">{item.quantity}</span>
+                                        <button
+                                            type="button"
+                                            className="cp-step"
+                                            aria-label="Adedi artır"
+                                            disabled={item.quantity >= 99}
+                                            onClick={() => changeCartQuantity(item, 1)}
+                                        >
+                                            +
+                                        </button>
+                                    </div>
+                                    <span className="cp-line-price">{formatTL(item.price * item.quantity)} TL</span>
+                                </div>
+                                <button
+                                    className="remove-item-button"
+                                    aria-label={`${item.name} ürününü sepetten kaldır`}
+                                    onClick={() => removeFromCart(item)}
+                                >
                                     &times;
                                 </button>
                             </li>
                         ))
                     )}
                 </ul>
+
+                {cartItems.length === 0 && (
+                    <div className="cp-empty">
+                        <div className="cp-empty-title">Henüz<br />boş.</div>
+                        <div className="cp-empty-text">Beğendiğiniz parçalar burada görünecek.</div>
+                        <button
+                            type="button"
+                            className="cp-empty-cta"
+                            onClick={() => {
+                                closeCart();
+                                setTimeout(() => handleNavLinkClick("products"), 340);
+                            }}
+                        >
+                            Koleksiyonu Keşfet
+                            {ShopIcons.arrow}
+                        </button>
+                    </div>
+                )}
 
                 {cartItems.length > 0 && (
                     <div className="coupon-container">
@@ -2908,6 +3000,29 @@ function App() {
                     </div>
                 )}
 
+                {cartItems.length > 0 && (() => {
+                    const subtotal = cartItems.reduce((total, item) => total + item.price * item.quantity, 0);
+                    const payable = Number(getTotalPrice());
+                    const discountAmount = Math.round((subtotal - payable) * 100) / 100;
+                    return (
+                        <div className="cp-summary" aria-live="polite">
+                            <div className="cp-row">
+                                <span>Ara Toplam</span>
+                                <span>{formatTL(subtotal)} TL</span>
+                            </div>
+                            {discount > 0 && (
+                                <div className="cp-row cp-row--discount">
+                                    <span>İndirim (%{Math.round(discount * 10000) / 100})</span>
+                                    <span>&minus;{formatTL(discountAmount)} TL</span>
+                                </div>
+                            )}
+                            <div className="cp-row cp-row--total">
+                                <span>Ödenecek Tutar</span>
+                                <span>{formatTL(payable)} TL</span>
+                            </div>
+                        </div>
+                    );
+                })()}
                 {cartItems.length > 0 && (
                     <div className="total">
                         Toplam: {getTotalPrice()} TL 
