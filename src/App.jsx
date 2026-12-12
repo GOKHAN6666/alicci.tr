@@ -122,7 +122,7 @@ function Chatbot({ isOpen, setIsOpen }) {
         {/* Header */}
         <div className="chatbot-header">
           <div>
-            <h3 className="chatbot-title">ALICCI AI ASSISTANT</h3>
+            <h3 className="chatbot-title">ALICCI</h3>
             <p className="chatbot-status">
               <span className="chatbot-status-dot"></span>
               Çevrimiçi • AI Destekli
@@ -154,8 +154,8 @@ function Chatbot({ isOpen, setIsOpen }) {
 
           {isTyping && (
             <div className="chatbot-message-wrapper bot">
-              <div className="chatbot-typing-indicator">
-                Yazıyor...
+              <div className="chatbot-typing-indicator" aria-label="Yazıyor">
+                <i></i><i></i><i></i>
               </div>
             </div>
           )}
