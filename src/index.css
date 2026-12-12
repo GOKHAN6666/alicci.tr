@@ -7245,3 +7245,82 @@ nav ul.nav-menu li:focus-visible,
 [role="dialog"][tabindex="-1"]:focus {
   outline: none;
 }
+
+
+/* ==========================================
+   DM SİPARİŞ ONAY EKRANI
+   ========================================== */
+.order-confirmation .oc-code-box {
+  margin: 18px 0 14px;
+  padding: 18px 16px 16px;
+  border: 1px solid currentColor;
+  border-radius: 2px;
+  text-align: center;
+}
+.order-confirmation .oc-code-label {
+  margin-bottom: 8px;
+  font-family: 'Inter', sans-serif;
+  font-size: 10px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+.order-confirmation .oc-code {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 32px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  line-height: 1.1;
+  -webkit-user-select: all;
+  user-select: all;
+}
+.order-confirmation .oc-copy,
+.order-confirmation .oc-link {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 12px;
+  padding: 12px 16px;
+  border: 1px solid currentColor;
+  border-radius: 2px;
+  font-family: 'Inter', sans-serif;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-align: center;
+  text-transform: uppercase;
+  text-decoration: none;
+  cursor: pointer;
+}
+.order-confirmation .oc-copy {
+  background: transparent;
+  color: inherit;
+}
+.order-confirmation .oc-link {
+  background: #000;
+  border-color: #000;
+  color: #fff;
+}
+body.dark-mode .order-confirmation .oc-link {
+  background: #fff;
+  border-color: #fff;
+  color: #000;
+}
+.order-confirmation .oc-link:hover {
+  text-decoration: none;
+  opacity: 0.88;
+}
+.order-confirmation .oc-note {
+  margin-top: 14px;
+  font-size: 12px;
+  line-height: 1.5;
+  opacity: 0.65;
+}
+.order-options-modal .oc-pending {
+  margin-top: 12px;
+  font-size: 12px;
+  opacity: 0.7;
+}
+.order-options-modal .themed-social-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
