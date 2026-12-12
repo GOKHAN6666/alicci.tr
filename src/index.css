@@ -7021,3 +7021,195 @@ html body nav h1 {
         animation: none !important;
     }
 }
+
+
+/* ==========================================
+   ALICCI ASİSTAN GÖRÜNÜMÜ
+   Yalnızca görünüm: perde açılışı, ince çizgi, keskin köşe.
+   ========================================== */
+
+/* Pencere: yalnızca açılırken aşağıdan yukarı perde */
+.chatbot-container .chatbot-window {
+  opacity: 1 !important;
+  transform: none !important;
+  visibility: hidden;
+  clip-path: inset(100% 0 0 0);
+  border-radius: 2px !important;
+  border: 1px solid #111 !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.14) !important;
+  transition: clip-path 0.5s cubic-bezier(0.16, 1, 0.3, 1), visibility 0s linear 0.5s !important;
+}
+.chatbot-container .chatbot-window.open {
+  visibility: visible;
+  clip-path: inset(0 0 0 0);
+  transition: clip-path 0.5s cubic-bezier(0.16, 1, 0.3, 1), visibility 0s !important;
+}
+body.dark-mode .chatbot-container .chatbot-window {
+  border-color: #3a3a3a !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5) !important;
+}
+
+/* Header */
+.chatbot-window .chatbot-header {
+  padding: 16px 20px;
+  border-bottom: 1px solid #222;
+}
+.chatbot-window .chatbot-title {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  line-height: 1;
+}
+.chatbot-window .chatbot-title::after {
+  content: "Destek Asistanı";
+  display: block;
+  margin-top: 6px;
+  font-family: 'Inter', sans-serif;
+  font-size: 9px;
+  font-weight: 400;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: #9a9a9a;
+}
+
+/* Mesajlar: tam genişlik kuralını geçersiz kıl */
+.chatbot-window .chatbot-message-bubble {
+  width: auto !important;
+  max-width: 85% !important;
+  border-radius: 2px;
+  box-shadow: none;
+  font-family: 'Inter', sans-serif;
+  line-height: 1.55;
+}
+.chatbot-window .chatbot-message-bubble.bot {
+  border: 1px solid #e2e2e2;
+}
+body.dark-mode .chatbot-window .chatbot-message-bubble.bot {
+  border-color: #333;
+}
+
+/* Yeni mesaj: hafif yükselme */
+@keyframes chatbotMsgRise {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.chatbot-window .chatbot-message-wrapper {
+  animation: chatbotMsgRise 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Yazıyor göstergesi: 3 nokta */
+@keyframes chatbotDot {
+  0%, 60%, 100% { opacity: 0.25; transform: translateY(0); }
+  30%           { opacity: 1;    transform: translateY(-3px); }
+}
+.chatbot-window .chatbot-typing-indicator {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 12px 14px;
+  border-radius: 2px;
+  border: 1px solid #e2e2e2;
+}
+body.dark-mode .chatbot-window .chatbot-typing-indicator {
+  border-color: #333;
+}
+.chatbot-window .chatbot-typing-indicator i {
+  display: block;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #777;
+  animation: chatbotDot 1.2s infinite ease-in-out;
+}
+.chatbot-window .chatbot-typing-indicator i:nth-child(2) { animation-delay: 0.15s; }
+.chatbot-window .chatbot-typing-indicator i:nth-child(3) { animation-delay: 0.3s; }
+
+/* Girdi alanı */
+.chatbot-window .chatbot-input {
+  border-radius: 2px;
+}
+.chatbot-window .chatbot-input:focus {
+  border-color: #000;
+}
+body.dark-mode .chatbot-window .chatbot-input:focus {
+  border-color: #fff;
+}
+
+/* Gönder butonu: nabız yok, hover'da perde dolgusu */
+.chatbot-window .chatbot-send-btn,
+body.dark-mode .chatbot-window .chatbot-send-btn {
+  animation: none !important;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 2px;
+  border: 1px solid #000;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-size: 11px;
+  transition: color 0.35s ease, opacity 0.2s ease !important;
+}
+body.dark-mode .chatbot-window .chatbot-send-btn {
+  border-color: #fff;
+}
+.chatbot-window .chatbot-send-btn::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: #fff;
+  transform: scaleY(0);
+  transform-origin: bottom;
+  transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+body.dark-mode .chatbot-window .chatbot-send-btn::before {
+  background: #000;
+}
+.chatbot-window .chatbot-send-btn:hover:not(:disabled) {
+  transform: none !important;
+  opacity: 1;
+  color: #000;
+}
+body.dark-mode .chatbot-window .chatbot-send-btn:hover:not(:disabled) {
+  color: #fff;
+}
+.chatbot-window .chatbot-send-btn:hover:not(:disabled)::before {
+  transform: scaleY(1);
+}
+
+/* Açma butonu */
+.chatbot-toggle-btn svg path {
+  stroke-width: 1.5;
+}
+.chatbot-toggle-btn:not(.open):hover {
+  transform: translateY(-2px);
+}
+
+/* Mobil */
+@media (max-width: 768px) {
+  .chatbot-container .chatbot-window {
+    right: 12px !important;
+    bottom: 12px !important;
+    width: calc(100vw - 24px) !important;
+    max-width: calc(100vw - 24px) !important;
+    height: 560px !important;
+    max-height: calc(100dvh - 24px) !important;
+  }
+}
+
+/* Azaltılmış hareket */
+@media (prefers-reduced-motion: reduce) {
+  .chatbot-container .chatbot-window,
+  .chatbot-container .chatbot-window.open {
+    transition: none !important;
+  }
+  .chatbot-window .chatbot-message-wrapper,
+  .chatbot-window .chatbot-typing-indicator i {
+    animation: none !important;
+  }
+  .chatbot-window .chatbot-send-btn::before {
+    transition: none;
+  }
+}
