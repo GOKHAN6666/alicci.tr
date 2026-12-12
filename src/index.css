@@ -7213,3 +7213,30 @@ body.dark-mode .chatbot-window .chatbot-send-btn:hover:not(:disabled) {
     transition: none;
   }
 }
+
+
+/* ==========================================
+   ERİŞİLEBİLİRLİK: klavye odağı ve kapalı paneller
+   ========================================== */
+nav ul.nav-menu li:focus-visible,
+.hamburger:focus-visible,
+.theme-toggle-btn:focus-visible {
+  outline: 1px solid currentColor;
+  outline-offset: 3px;
+}
+.chatbot-window button:focus-visible,
+.chatbot-window input:focus-visible,
+.chatbot-toggle-btn:focus-visible {
+  outline: 1px solid currentColor;
+  outline-offset: 2px;
+}
+
+/* Kapalı paneller ekran dışında kalsa da klavye odağı alıyordu */
+.cart-panel:not(.open):not(.closing) {
+  visibility: hidden;
+}
+@media (max-width: 768px) {
+  nav ul.nav-menu:not(.open):not(.closing) {
+    visibility: hidden !important;
+  }
+}
