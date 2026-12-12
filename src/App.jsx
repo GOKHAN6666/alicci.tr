@@ -223,6 +223,27 @@ function Chatbot({ isOpen, setIsOpen }) {
   );
 }
 
+// ==========================================
+// MODAL ODAK YÖNETİMİ YARDIMCILARI
+// ==========================================
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+const OVERLAY_SELECTORS = {
+  product: ".product-modal",
+  sizeCalc: ".size-calc-modal",
+  legal: ".legal-modal",
+  tracking: ".tracking-modal-content",
+  orderOptions: ".order-options-modal",
+  confirmation: ".order-confirmation",
+  cart: ".cart-panel"
+};
+
+const getFocusable = (root) =>
+  Array.from(root.querySelectorAll(FOCUSABLE_SELECTOR)).filter(
+    (el) => el.getClientRects().length > 0 && window.getComputedStyle(el).visibility !== "hidden"
+  );
+
 const getRecommendedSize = (height, weight, fitPreference) => {
     let baseSize = "M";
 
@@ -1869,6 +1890,111 @@ function App() {
         document.addEventListener("keydown", onEscape);
         return () => document.removeEventListener("keydown", onEscape);
     });
+
+    // Modal odak yönetimi: Tab modal içinde döner, kapanınca odak açan öğeye döner
+    const focusStackRef = useRef([]);
+    const lastTriggerRef = useRef(null);
+    const overlayKeys = [
+        selectedProduct && "product",
+        showSizeCalcModal && "sizeCalc",
+        activeLegalModal && "legal",
+        showTrackingModal && "tracking",
+        showOrderOptionsModal && "orderOptions",
+        showConfirmationModal && "confirmation",
+        isCartOpen && "cart"
+    ].filter(Boolean).join(",");
+
+    // Modalı açan öğeyi takip et
+    useEffect(() => {
+        const findTrigger = (target) => {
+            if (!target || !target.closest) return null;
+            const el = target.closest(FOCUSABLE_SELECTOR);
+            if (el) return el;
+            const card = target.closest(".pc");
+            return card ? card.querySelector(".pc-name") : null;
+        };
+        const onPointerDown = (e) => {
+            const t = findTrigger(e.target);
+            if (t) lastTriggerRef.current = t;
+        };
+        const onFocusIn = (e) => {
+            if (e.target.getAttribute && e.target.getAttribute("role") === "dialog") return;
+            lastTriggerRef.current = e.target;
+        };
+        document.addEventListener("pointerdown", onPointerDown, true);
+        document.addEventListener("focusin", onFocusIn);
+        return () => {
+            document.removeEventListener("pointerdown", onPointerDown, true);
+            document.removeEventListener("focusin", onFocusIn);
+        };
+    }, []);
+
+    // Açılışta odağı modala taşı, kapanınca açan öğeye geri ver
+    useEffect(() => {
+        const stack = focusStackRef.current;
+        const open = overlayKeys ? overlayKeys.split(",") : [];
+        let restore = null;
+        for (let i = stack.length - 1; i >= 0; i--) {
+            if (!open.includes(stack[i].key)) {
+                restore = stack[i].opener;
+                stack.splice(i, 1);
+            }
+        }
+        open.forEach((key) => {
+            if (!stack.some((item) => item.key === key)) {
+                stack.push({ key, opener: lastTriggerRef.current });
+            }
+        });
+        const top = stack[stack.length - 1];
+        if (top) {
+            const dialog = document.querySelector(OVERLAY_SELECTORS[top.key]);
+            if (dialog && restore && dialog.contains(restore) && document.contains(restore)) {
+                restore.focus({ preventScroll: true });
+            } else if (dialog && !dialog.contains(document.activeElement)) {
+                if (!dialog.hasAttribute("tabindex")) dialog.setAttribute("tabindex", "-1");
+                dialog.focus({ preventScroll: true });
+            }
+        } else if (restore && document.contains(restore)) {
+            restore.focus({ preventScroll: true });
+            if (document.activeElement !== restore && restore.closest(".nav-menu")) {
+                const burger = document.querySelector(".hamburger");
+                if (burger) burger.focus({ preventScroll: true });
+            }
+        }
+    }, [overlayKeys]);
+
+    // Tab / Shift+Tab odağı açık modalın dışına çıkarmaz
+    useEffect(() => {
+        const onKeyDown = (e) => {
+            if (e.key !== "Tab") return;
+            const stack = focusStackRef.current;
+            const top = stack[stack.length - 1];
+            if (!top) return;
+            const dialog = document.querySelector(OVERLAY_SELECTORS[top.key]);
+            if (!dialog) return;
+            const items = getFocusable(dialog);
+            if (items.length === 0) {
+                e.preventDefault();
+                dialog.focus({ preventScroll: true });
+                return;
+            }
+            const first = items[0];
+            const last = items[items.length - 1];
+            const active = document.activeElement;
+            const inside = dialog.contains(active) && active !== dialog;
+            if (e.shiftKey) {
+                if (!inside || active === first) {
+                    e.preventDefault();
+                    last.focus({ preventScroll: true });
+                }
+            } else if (!inside || active === last) {
+                e.preventDefault();
+                first.focus({ preventScroll: true });
+            }
+        };
+        document.addEventListener("keydown", onKeyDown);
+        return () => document.removeEventListener("keydown", onKeyDown);
+    }, []);
 
     return (
         <>
