@@ -738,6 +738,12 @@ function App() {
     // tekrar tıklama vs.) her seferinde Shopier'da yeni bir ürün
     // oluşturmak yerine, sepet aynıysa mevcut linke yönlendiriyoruz.
     const shopierCheckoutCache = useRef(null);
+
+    // DM siparişi: aynı sepet için tekrar sipariş oluşmasın, işlem sürerken butonlar kilitli kalsın
+    const orderLockRef = useRef(false);
+    const dmOrderCache = useRef(null);
+    const [isOrderSubmitting, setIsOrderSubmitting] = useState(false);
+    const [lastOrder, setLastOrder] = useState(null);
     const [siteTestimonials, setSiteTestimonials] = useState([]);
     const [isLoadingTestimonials, setIsLoadingTestimonials] = useState(false);
     const [testimonialName, setTestimonialName] = useState("");
@@ -1721,55 +1727,99 @@ function App() {
 
     const handleCreateOrder = async (platform) => {
         if (cartItems.length === 0) return;
+        if (orderLockRef.current) return;
+        orderLockRef.current = true;
+        setIsOrderSubmitting(true);
 
-        const orderCode = generateOrderCode();
-        const totalPrice = getTotalPrice();
+        try {
+            const totalPrice = getTotalPrice();
+            // Aynı sepet (ürün, beden, adet, tutar, kupon) için yeni sipariş oluşturma:
+            // varsa daha önce oluşturulan sipariş kodu yeniden kullanılır.
+            const cartSignature = JSON.stringify(cartItems) + "|" + totalPrice + "|" + appliedCouponCode;
+            let orderCode;
 
-        const { error } = await supabase.from("orders").insert([
-            {
-                order_code: orderCode,
-                cart_items: cartItems,
-                total_price: totalPrice,
-                status: "Onay Bekleniyor"
+            if (dmOrderCache.current && dmOrderCache.current.signature === cartSignature) {
+                orderCode = dmOrderCache.current.orderCode;
+            } else {
+                orderCode = generateOrderCode();
+
+                const { error } = await supabase.from("orders").insert([
+                    {
+                        order_code: orderCode,
+                        cart_items: cartItems,
+                        total_price: totalPrice,
+                        status: "Onay Bekleniyor"
+                    }
+                ]);
+
+                if (error) {
+                    console.error("Sipariş kaydedilirken hata oluştu:", error);
+                    showToast("Bir hata oluştu, lütfen tekrar deneyin.");
+                    return;
+                }
+
+                if (appliedCouponCode) {
+                    const { error: couponError } = await supabase
+                        .from('coupons')
+                        .update({ 
+                            is_used: true, 
+                            used_at: new Date().toISOString()
+                        })
+                        .eq('code', appliedCouponCode);
+
+                    if (couponError) {
+                        console.error("Kupon güncellenirken bir hata oluştu:", couponError);
+                    }
+                }
+
+                dmOrderCache.current = { signature: cartSignature, orderCode };
             }
-        ]);
 
-        if (error) {
-            console.error("Sipariş kaydedilirken hata oluştu:", error);
-            showToast("Bir hata oluştu, lütfen tekrar deneyin.");
-            return;
-        }
-
-        if (appliedCouponCode) {
-            const { error: couponError } = await supabase
-                .from('coupons')
-                .update({ 
-                    is_used: true, 
-                    used_at: new Date().toISOString()
-                })
-                .eq('code', appliedCouponCode);
-
-            if (couponError) {
-                console.error("Kupon güncellenirken bir hata oluştu:", couponError);
-            }
-        }
-
-        if (platform === "whatsapp") {
+            // Bağlantı otomatik açılmaz; müşteri onay ekranındaki gerçek bağlantıya kendisi tıklar.
             const message = `Merhaba, ${orderCode} kodlu siparişimi onaylamak istiyorum:\n\n` +
                 `${cartItems.map(item => `- ${item.name} (${item.size}) x${item.quantity}`).join('\n')}\n\n` +
                 `Toplam: ${totalPrice} TL`;
-            
-            window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`, '_blank');
-        } else {
-            navigator.clipboard.writeText(orderCode);
-            showToast(`Sipariş kodunuz (${orderCode}) kopyalandı! DM'den bize iletebilirsiniz.`);
-            setTimeout(() => {
-                window.open(`https://www.instagram.com/${INSTAGRAM_USERNAME}`, '_blank');
-            }, 1500);
-        }
 
-        setShowOrderOptionsModal(false);
-        openConfirmationModal();
+            setLastOrder({
+                code: orderCode,
+                platform,
+                whatsappUrl: `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`
+            });
+            setShowOrderOptionsModal(false);
+            openConfirmationModal();
+        } catch (err) {
+            console.error("Sipariş oluşturulurken beklenmeyen hata:", err);
+            showToast("Bir hata oluştu, lütfen tekrar deneyin.");
+        } finally {
+            orderLockRef.current = false;
+            setIsOrderSubmitting(false);
+        }
+    };
+
+    const handleCopyOrderCode = async () => {
+        if (!lastOrder) return;
+        const code = lastOrder.code;
+        try {
+            await navigator.clipboard.writeText(code);
+            showToast("Sipariş kodu kopyalandı.");
+            return;
+        } catch (e) {
+            // Pano erişimi yoksa eski yöntemle dene
+        }
+        try {
+            const area = document.createElement("textarea");
+            area.value = code;
+            area.setAttribute("readonly", "");
+            area.style.position = "fixed";
+            area.style.opacity = "0";
+            document.body.appendChild(area);
+            area.select();
+            const copied = document.execCommand("copy");
+            document.body.removeChild(area);
+            showToast(copied ? "Sipariş kodu kopyalandı." : "Kopyalanamadı, kodu elle seçip kopyalayın.");
+        } catch (e) {
+            showToast("Kopyalanamadı, kodu elle seçip kopyalayın.");
+        }
     };
 
     const handleTrackOrder = async () => {
@@ -4221,13 +4271,14 @@ function App() {
                         <h2>Siparişinizi Tamamlayın</h2>
                         <p>Siparişiniz için ödeme yapmak üzere bizimle iletişime geçebilirsiniz:</p>
                         <div className="contact-dm-buttons">
-                            <button className="themed-social-button whatsapp-contact" onClick={() => handleCreateOrder("whatsapp")}>
+                            <button className="themed-social-button whatsapp-contact" disabled={isOrderSubmitting} onClick={() => handleCreateOrder("whatsapp")}>
                                 WhatsApp ile Sipariş Ver
                             </button>
-                            <button className="themed-social-button instagram-contact" onClick={() => handleCreateOrder("instagram")}>
+                            <button className="themed-social-button instagram-contact" disabled={isOrderSubmitting} onClick={() => handleCreateOrder("instagram")}>
                                 Instagram DM ile Sipariş Ver
                             </button>
                         </div>
+                        {isOrderSubmitting && <p className="oc-pending" aria-live="polite">Siparişiniz oluşturuluyor...</p>}
                     </div>
                 </div>
             )}
@@ -4312,9 +4363,29 @@ function App() {
                 <div className="modal-backdrop" onClick={closeConfirmationModal}>
                     <div className="modal-content-base order-confirmation" role="dialog" aria-modal="true" aria-label="Sipariş onayı" onClick={(e) => e.stopPropagation()}>
                         <button className="close-modal close-modal-small" onClick={closeConfirmationModal}>&times;</button>
-                        <h2>Yönlendiriliyorsunuz...</h2>
-                        <p>Siparişinizi tamamlamak için lütfen açılan uygulamada mesajı <strong>göndermeyi unutmayın.</strong></p>
-                        <button onClick={closeConfirmationModal}>Anladım</button>
+                        <h2>Siparişiniz oluşturuldu</h2>
+                        {lastOrder && (
+                            <>
+                                <div className="oc-code-box">
+                                    <div className="oc-code-label">Sipariş kodunuz</div>
+                                    <div className="oc-code">{lastOrder.code}</div>
+                                    <button type="button" className="oc-copy" onClick={handleCopyOrderCode}>Kodu Kopyala</button>
+                                </div>
+                                {lastOrder.platform === "whatsapp" ? (
+                                    <>
+                                        <p>Siparişinizi tamamlamak için aşağıdaki bağlantıya dokunup mesajı <strong>göndermeyi unutmayın.</strong></p>
+                                        <a className="oc-link" href={lastOrder.whatsappUrl} target="_blank" rel="noopener noreferrer">WhatsApp'ta Mesajı Gönder</a>
+                                    </>
+                                ) : (
+                                    <>
+                                        <p>Kodu kopyalayıp Instagram'dan bize <strong>DM ile iletin.</strong></p>
+                                        <a className="oc-link" href={`https://www.instagram.com/${INSTAGRAM_USERNAME}`} target="_blank" rel="noopener noreferrer">Instagram Profilini Aç</a>
+                                    </>
+                                )}
+                                <p className="oc-note">Bu kodu saklayın; Kargo Takip bölümünde siparişinizi bu kodla sorgulayabilirsiniz.</p>
+                            </>
+                        )}
+                        <button type="button" onClick={closeConfirmationModal}>Anladım</button>
                     </div>
                 </div>
             )}
