@@ -138,7 +138,7 @@ function Chatbot({ isOpen, setIsOpen }) {
         </div>
 
         {/* Mesaj Alanı */}
-        <div className="chatbot-messages">
+        <div className="chatbot-messages" role="log" aria-live="polite" aria-label="Sohbet mesajları">
           {messages.map((msg) => (
             <div
               key={msg.id}
@@ -188,6 +188,7 @@ function Chatbot({ isOpen, setIsOpen }) {
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder="Bir soru sorun..."
+            aria-label="Mesajınız"
             className="chatbot-input"
           />
           <button
@@ -1850,6 +1851,25 @@ function App() {
         }
     };
 
+    // Escape: en üstteki açık katmanı kapatır (mevcut kapatma fonksiyonları kullanılır)
+    useEffect(() => {
+        const onEscape = (e) => {
+            if (e.key !== "Escape" || isFilterOpen) return;
+            if (showConfirmationModal) closeConfirmationModal();
+            else if (showOrderOptionsModal) closeOrderOptionsModal();
+            else if (showIyzicoModal && !isIyzicoClosing) closeIyzicoModal();
+            else if (activeLegalModal && !isLegalClosing) closeLegalModal();
+            else if (showSizeCalcModal && !isSizeCalcClosing) closeSizeCalcModal();
+            else if (showTrackingModal && !isTrackingClosing) closeTrackingModal();
+            else if (selectedProduct && !isProductClosing) closeProductModal();
+            else if (isCartOpen && !isCartClosing) closeCart();
+            else if (isMobileMenuOpen && !isMobileMenuClosing) closeMobileMenu();
+            else if (isChatbotOpen) setIsChatbotOpen(false);
+        };
+        document.addEventListener("keydown", onEscape);
+        return () => document.removeEventListener("keydown", onEscape);
+    });
+
     return (
         <>
             <BrandLoader ready={!isLoading} />
@@ -2829,25 +2849,33 @@ function App() {
 
             <nav className={`${isNavScrolled ? "nav-scrolled" : ""} ${(selectedProduct || showOrderOptionsModal || showConfirmationModal || showTrackingModal || isCartOpen || showSizeCalcModal || isSizeCalcClosing || showIyzicoModal || isIyzicoClosing || activeLegalModal) ? "nav-under-overlay" : ""}`.trim()}>
                 <h1>ALICCI</h1>
-                <ul className={`nav-menu ${isMobileMenuOpen ? "open" : ""} ${isMobileMenuClosing ? "closing" : ""}`}>
+                <ul
+                    className={`nav-menu ${isMobileMenuOpen ? "open" : ""} ${isMobileMenuClosing ? "closing" : ""}`}
+                    onKeyDown={(e) => {
+                        if ((e.key === "Enter" || e.key === " ") && e.target.tagName === "LI") {
+                            e.preventDefault();
+                            e.target.click();
+                        }
+                    }}
+                >
                     <li className="menu-head">
                         <span className="menu-head-brand">ALICCI</span>
                         <button type="button" className="menu-close" aria-label="Menüyü kapat" onClick={(e) => { e.stopPropagation(); closeMobileMenu(); }}>
                             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18" /></svg>
                         </button>
                     </li>
-                    <li onClick={() => handleNavLinkClick("home")}>Ana Sayfa</li>
-                    <li onClick={() => handleNavLinkClick("products")}>Ürünler</li>
-                    <li onClick={() => favoriteProducts.length > 0
+                    <li tabIndex={0} role="link" onClick={() => handleNavLinkClick("home")}>Ana Sayfa</li>
+                    <li tabIndex={0} role="link" onClick={() => handleNavLinkClick("products")}>Ürünler</li>
+                    <li tabIndex={0} role="link" onClick={() => favoriteProducts.length > 0
                         ? handleNavLinkClick("favorites")
                         : handleNavLinkClick(null, () => showToast("Favori listeniz boş. Ürünlerdeki kalp simgesine dokunarak ekleyebilirsiniz."))
                     }>
                         Favoriler{favoriteProducts.length > 0 && <span className="nav-fav-count">{favoriteProducts.length}</span>}
                     </li>
-                    <li onClick={() => handleNavLinkClick("about")}>Hakkımızda</li>
-                    <li onClick={() => handleNavLinkClick("contact")}>İletişim</li>
-                    <li onClick={() => handleNavLinkClick(null, openTrackingModal)}>Kargo Takip</li>
-                    <li className="mobile-cart-button" onClick={() => {
+                    <li tabIndex={0} role="link" onClick={() => handleNavLinkClick("about")}>Hakkımızda</li>
+                    <li tabIndex={0} role="link" onClick={() => handleNavLinkClick("contact")}>İletişim</li>
+                    <li tabIndex={0} role="link" onClick={() => handleNavLinkClick(null, openTrackingModal)}>Kargo Takip</li>
+                    <li className="mobile-cart-button" tabIndex={0} role="button" onClick={() => {
                         setIsChatbotOpen(false);
                         if (isCartOpen) closeCart();
                         else setIsCartOpen(true);
@@ -2858,16 +2886,16 @@ function App() {
                         {cartItems.length > 0 && <span className="menu-cart-count" aria-hidden="true">{cartItems.length}</span>}
                         Sepetim {cartItems.length > 0 && `(${cartItems.length})`}
                     </li>
-                    <li className="mobile-theme-toggle" onClick={toggleDarkMode}>
+                    <li className="mobile-theme-toggle" tabIndex={0} role="button" onClick={toggleDarkMode}>
                         {isDarkMode ? "☀️ Açık Temaya Geç" : "🌙 Karanlık Temaya Geç"}
                     </li>
                 </ul>
 
                 <div className="nav-controls">
-                    <button className="theme-toggle-btn" onClick={toggleDarkMode}>
+                    <button type="button" className="theme-toggle-btn" onClick={toggleDarkMode} aria-label={isDarkMode ? "Açık temaya geç" : "Karanlık temaya geç"}>
                         {isDarkMode ? "☀️" : "🌙"}
                     </button>
-                    <div className="hamburger" onClick={toggleMobileMenu} role="button" aria-label="Menüyü aç veya kapat" aria-expanded={isMobileMenuOpen}>
+                    <div className="hamburger" onClick={toggleMobileMenu} role="button" tabIndex={0} aria-label="Menüyü aç veya kapat" aria-expanded={isMobileMenuOpen} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleMobileMenu(); } }}>
                         <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                             <line x1="3" y1="12" x2="21" y2="12"></line>
                             <line x1="3" y1="6" x2="21" y2="6"></line>
@@ -2882,7 +2910,7 @@ function App() {
                 </div>
             </nav>
 
-            <div className="marquee-wrapper">
+            <div className="marquee-wrapper" aria-hidden="true">
                 <div className="marquee-track">
                     <span>LIMITED DROP • TIMELESS PIECES • %100 PREMIUM COTTON • SHIPPED IN 24H • DISCOVER THE ART OF STREETWEAR • ALICCI • LIMITED DROP • TIMELESS PIECES • %100 PREMIUM COTTON • SHIPPED IN 24H • DISCOVER THE ART OF STREETWEAR • ALICCI •</span>
                     <span>LIMITED DROP • TIMELESS PIECES • %100 PREMIUM COTTON • SHIPPED IN 24H • DISCOVER THE ART OF STREETWEAR • ALICCI • LIMITED DROP • TIMELESS PIECES • %100 PREMIUM COTTON • SHIPPED IN 24H • DISCOVER THE ART OF STREETWEAR • ALICCI •</span>
@@ -2910,7 +2938,7 @@ function App() {
                 />
             )}
 
-            <div className={`cart-panel ${isCartOpen ? "open" : ""} ${isCartClosing ? "closing" : ""}`}>
+            <div className={`cart-panel ${isCartOpen ? "open" : ""} ${isCartClosing ? "closing" : ""}`} role="dialog" aria-modal={isCartOpen ? "true" : undefined} aria-label="Sepet">
                 <div className="cp-eyebrow">Sepet{cartItems.length > 0 ? ` · ${cartItems.length} ürün` : ""}</div>
                 <h3>Sepetiniz</h3>
                 <ul className={cartItems.length === 0 ? "cp-list cp-list--empty" : "cp-list"}>
@@ -3579,7 +3607,7 @@ function App() {
                     }}
                 >
                     <div 
-                        className="modal-content-base legal-modal" 
+                        className="modal-content-base legal-modal" role="dialog" aria-modal="true" aria-label="Yasal bilgiler" 
                         onClick={(e) => e.stopPropagation()} 
                         style={{ 
                             maxWidth: '650px', 
@@ -3711,7 +3739,7 @@ function App() {
 
             {(selectedProduct || isProductClosing) && (
                 <div className="modal-backdrop" onClick={closeProductModal} style={{ animation: isProductClosing ? "fade-out 0.3s ease forwards" : "fade-in 0.3s ease forwards" }}>
-                    <div className="modal-content-base product-modal" onClick={(e) => e.stopPropagation()} style={{ animation: isProductClosing ? "slide-down 0.3s ease forwards" : "slide-up 0.3s ease forwards" }}>
+                    <div className="modal-content-base product-modal" role="dialog" aria-modal="true" aria-label="Ürün detayı" onClick={(e) => e.stopPropagation()} style={{ animation: isProductClosing ? "slide-down 0.3s ease forwards" : "slide-up 0.3s ease forwards" }}>
                         <button className="close-modal close-modal-small" onClick={closeProductModal}>&times;</button>
                         {selectedProduct && (
                             <div className="product-modal-content-wrapper">
@@ -3871,7 +3899,7 @@ function App() {
                     }}
                 >
                     <div 
-                        className="modal-content-base size-calc-modal" 
+                        className="modal-content-base size-calc-modal" role="dialog" aria-modal="true" aria-label="Beden yardımcısı" 
                         onClick={(e) => e.stopPropagation()} 
                         onMouseMove={handleModalMouseMove}
                         onMouseLeave={handleModalMouseLeave}
@@ -4062,7 +4090,7 @@ function App() {
 
             {showOrderOptionsModal && (
                 <div className="modal-backdrop" onClick={closeOrderOptionsModal}>
-                    <div className="modal-content-base order-options-modal" onClick={(e) => e.stopPropagation()}>
+                    <div className="modal-content-base order-options-modal" role="dialog" aria-modal="true" aria-label="Sipariş seçenekleri" onClick={(e) => e.stopPropagation()}>
                         <button className="close-modal close-modal-small" onClick={closeOrderOptionsModal}>&times;</button>
                         <h2>Siparişinizi Tamamlayın</h2>
                         <p>Siparişiniz için ödeme yapmak üzere bizimle iletişime geçebilirsiniz:</p>
@@ -4080,7 +4108,7 @@ function App() {
 
             {showTrackingModal && (
                 <div className="modal-backdrop" style={{ animation: isTrackingClosing ? "fade-out 0.3s ease forwards" : "fade-in 0.3s ease forwards" }} onClick={closeTrackingModal}>
-                    <div className="modal-content-base tracking-modal-content" style={{ animation: isTrackingClosing ? "slide-down 0.3s ease forwards" : "slide-up 0.3s ease forwards" }} onClick={(e) => e.stopPropagation()}>
+                    <div className="modal-content-base tracking-modal-content" role="dialog" aria-modal="true" aria-label="Kargo takip" style={{ animation: isTrackingClosing ? "slide-down 0.3s ease forwards" : "slide-up 0.3s ease forwards" }} onClick={(e) => e.stopPropagation()}>
                         <button className="close-modal close-modal-small" onClick={closeTrackingModal}>&times;</button>
                         <h2>Kargo Takip Paneli</h2>
                         <p style={{ fontSize: '13px', marginBottom: '15px', opacity: 0.8 }}>Sipariş verirken size verilen ALC ile başlayan sipariş kodunu giriniz.</p>
@@ -4156,7 +4184,7 @@ function App() {
 
             {showConfirmationModal && (
                 <div className="modal-backdrop" onClick={closeConfirmationModal}>
-                    <div className="modal-content-base order-confirmation" onClick={(e) => e.stopPropagation()}>
+                    <div className="modal-content-base order-confirmation" role="dialog" aria-modal="true" aria-label="Sipariş onayı" onClick={(e) => e.stopPropagation()}>
                         <button className="close-modal close-modal-small" onClick={closeConfirmationModal}>&times;</button>
                         <h2>Yönlendiriliyorsunuz...</h2>
                         <p>Siparişinizi tamamlamak için lütfen açılan uygulamada mesajı <strong>göndermeyi unutmayın.</strong></p>
