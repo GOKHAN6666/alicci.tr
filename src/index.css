@@ -230,7 +230,7 @@ nav ul.nav-menu li button:hover {
 
 .hero-scroll-section {
     position: relative;
-    height: 300vh;
+    height: 220vh;
     background: #090909;
     color: #fff;
     isolation: isolate;
@@ -501,7 +501,7 @@ nav ul.nav-menu li button:hover {
 
 @media (max-width: 768px) {
     .hero-scroll-section {
-        height: 300vh;
+        height: 220vh;
     }
 
     .hero-scroll-sticky {
@@ -7179,13 +7179,6 @@ body.dark-mode .chatbot-window .chatbot-send-btn:hover:not(:disabled) {
   transform: scaleY(1);
 }
 
-/* Açma butonu */
-.chatbot-toggle-btn svg path {
-  stroke-width: 1.5;
-}
-.chatbot-toggle-btn:not(.open):hover {
-  transform: translateY(-2px);
-}
 
 /* Mobil */
 @media (max-width: 768px) {
@@ -7323,4 +7316,420 @@ body.dark-mode .order-confirmation .oc-link {
 .order-options-modal .themed-social-button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+
+/* ==========================================
+   ANA SAYFA: manifesto bölümü biraz daha sıkı
+   ========================================== */
+.ed-manifesto {
+  padding-top: clamp(56px, 8vw, 110px);
+}
+
+/* ==========================================
+   DÜĞME SİSTEMİ: sipariş seçenekleri, iletişim, destek
+   Birincil: siyah dolgu. İkincil: ince çizgi. Hover'da aşağıdan yukarı perde.
+   ========================================== */
+.contact-dm-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  max-width: 500px;
+  margin: 18px auto 0;
+}
+.themed-social-button {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 14px 18px;
+  border: 1px solid #111;
+  border-radius: 2px;
+  background: transparent;
+  color: #111;
+  font-family: 'Inter', sans-serif;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  line-height: 1.3;
+  text-align: center;
+  text-transform: uppercase;
+  text-decoration: none;
+  cursor: pointer;
+  transition: color 0.35s ease, opacity 0.2s ease;
+}
+.themed-social-button::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: #111;
+  transform: scaleY(0);
+  transform-origin: bottom;
+  transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.themed-social-button:hover:not(:disabled),
+.themed-social-button:focus-visible {
+  color: #fff;
+  text-decoration: none;
+}
+.themed-social-button:hover:not(:disabled)::before,
+.themed-social-button:focus-visible::before {
+  transform: scaleY(1);
+}
+/* Birincil düğme: WhatsApp ile sipariş */
+.order-options-modal .whatsapp-contact {
+  background: #111;
+  color: #fff;
+}
+.order-options-modal .whatsapp-contact::before {
+  background: #fff;
+}
+.order-options-modal .whatsapp-contact:hover:not(:disabled),
+.order-options-modal .whatsapp-contact:focus-visible {
+  color: #111;
+}
+/* Koyu tema */
+body.dark-mode .themed-social-button {
+  border-color: #fff;
+  color: #fff;
+}
+body.dark-mode .themed-social-button::before {
+  background: #fff;
+}
+body.dark-mode .themed-social-button:hover:not(:disabled),
+body.dark-mode .themed-social-button:focus-visible {
+  color: #000;
+}
+body.dark-mode .order-options-modal .whatsapp-contact {
+  background: #fff;
+  color: #000;
+}
+body.dark-mode .order-options-modal .whatsapp-contact::before {
+  background: #000;
+}
+body.dark-mode .order-options-modal .whatsapp-contact:hover:not(:disabled),
+body.dark-mode .order-options-modal .whatsapp-contact:focus-visible {
+  color: #fff;
+}
+@media (min-width: 641px) {
+  .contact > .contact-dm-buttons {
+    flex-direction: row;
+  }
+  .contact > .contact-dm-buttons .themed-social-button {
+    flex: 1 1 0;
+  }
+}
+/* Sipariş pencereleri: editoryal başlık, keskin köşe */
+.order-options-modal,
+.order-confirmation {
+  width: min(420px, 92vw);
+  box-sizing: border-box;
+  padding: 34px 28px 28px;
+  border-radius: 2px;
+  text-align: center;
+}
+.order-options-modal h2,
+.order-confirmation h2 {
+  margin: 0 0 12px;
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 1.9rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: 1.1;
+}
+.order-options-modal > p,
+.order-confirmation > p {
+  margin: 0 0 6px;
+  font-size: 13px;
+  line-height: 1.55;
+  opacity: 0.78;
+}
+.order-options-modal .contact-dm-buttons {
+  margin-top: 22px;
+}
+
+/* ==========================================
+   ÜRÜN DETAYI: baskın görsel, ince çizgili oklar
+   ========================================== */
+.product-modal .product-modal-image-wrapper {
+  border-radius: 2px;
+  background: #f4f4f2;
+  max-height: none !important;
+}
+body.dark-mode .product-modal .product-modal-image-wrapper {
+  background: #161616;
+}
+.product-modal .product-modal-image {
+  display: block;
+  width: 100% !important;
+  height: auto;
+  object-fit: contain !important;
+}
+@media (min-width: 768px) {
+  .product-modal {
+    max-width: min(1080px, 94vw) !important;
+  }
+  .product-modal .product-modal-content-wrapper {
+    width: 100%;
+    gap: 40px;
+    align-items: flex-start;
+  }
+  .product-modal .product-modal-image-wrapper {
+    flex: 0 0 58% !important;
+    max-width: 58% !important;
+  }
+  .product-modal .product-info-mobile-order {
+    flex: 1 1 0 !important;
+    max-width: none !important;
+    min-width: 0;
+  }
+  .product-modal .product-modal-image {
+    max-height: min(76vh, 800px) !important;
+  }
+}
+@media (max-width: 767px) {
+  .product-modal .product-modal-image {
+    max-height: 50svh !important;
+  }
+  /* Kapatma işareti artık görselin köşesine biniyor: koyu fotoğrafta kaybolmasın */
+  .product-modal > .close-modal {
+    z-index: 12;
+    background: rgba(255, 255, 255, 0.88);
+    color: #111;
+    border-radius: 0;
+  }
+  body.dark-mode .product-modal > .close-modal {
+    background: rgba(0, 0, 0, 0.7);
+    color: #fff;
+  }
+}
+
+/* Gezinme okları: cam efekti yerine ince çizgili kare düğme */
+.product-modal-image-wrapper .modal-nav-glass-btn {
+  position: absolute;
+  isolation: isolate;
+  overflow: hidden;
+  width: 44px;
+  height: 44px;
+  border-radius: 0;
+  border: 1px solid #111;
+  background: rgba(255, 255, 255, 0.86);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+  color: #111;
+  transition: opacity 0.3s ease, color 0.35s ease;
+}
+.product-modal-image-wrapper .modal-nav-glass-btn::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: #111;
+  transform: scaleY(0);
+  transform-origin: bottom;
+  transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.product-modal-image-wrapper .modal-nav-glass-btn:hover,
+.product-modal-image-wrapper .modal-nav-glass-btn:focus-visible {
+  background: rgba(255, 255, 255, 0.86);
+  color: #fff;
+  transform: translateY(-50%);
+}
+.product-modal-image-wrapper .modal-nav-glass-btn:hover::before,
+.product-modal-image-wrapper .modal-nav-glass-btn:focus-visible::before {
+  transform: scaleY(1);
+}
+.product-modal-image-wrapper .modal-nav-glass-btn:active {
+  transform: translateY(-50%);
+}
+.product-modal-image-wrapper:focus-within .modal-nav-glass-btn {
+  opacity: 1;
+}
+/* Dokunmatik ekranda "hover" olmadığı için oklar hep görünür */
+@media (hover: none) {
+  .product-modal-image-wrapper .modal-nav-glass-btn {
+    opacity: 1;
+  }
+}
+body.dark-mode .product-modal .product-modal-image-wrapper .modal-nav-glass-btn {
+  border-color: #fff;
+  background: rgba(0, 0, 0, 0.7);
+  color: #fff;
+}
+body.dark-mode .product-modal .product-modal-image-wrapper .modal-nav-glass-btn::before {
+  background: #fff;
+}
+body.dark-mode .product-modal .product-modal-image-wrapper .modal-nav-glass-btn:hover,
+body.dark-mode .product-modal .product-modal-image-wrapper .modal-nav-glass-btn:focus-visible {
+  background: rgba(0, 0, 0, 0.7);
+  color: #000;
+}
+
+/* Görsel noktaları: bulanık hap yerine ince çizgiler */
+.product-modal-image-wrapper .modal-image-dots {
+  gap: 6px;
+  padding: 7px 10px;
+  border-radius: 0;
+  background: rgba(255, 255, 255, 0.8);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.product-modal-image-wrapper .modal-dot {
+  width: 14px;
+  height: 2px;
+  border-radius: 0;
+  background: rgba(17, 17, 17, 0.28);
+}
+.product-modal-image-wrapper .modal-dot.active {
+  width: 22px;
+  border-radius: 0;
+  background: #111;
+}
+body.dark-mode .product-modal-image-wrapper .modal-image-dots {
+  background: rgba(0, 0, 0, 0.7);
+}
+body.dark-mode .product-modal-image-wrapper .modal-dot {
+  background: rgba(255, 255, 255, 0.3);
+}
+body.dark-mode .product-modal-image-wrapper .modal-dot.active {
+  background: #fff;
+}
+
+@media (min-width: 641px) {
+  .contact > .contact-dm-buttons .themed-social-button {
+    padding-left: 10px;
+    padding-right: 10px;
+    font-size: 10.5px;
+    letter-spacing: 0.1em;
+  }
+}
+
+
+/* ==========================================
+   ASİSTAN AÇMA BUTONU
+   İnce çizgili kare düğme, hover'da aşağıdan yukarı perde. Konum ve davranış aynı.
+   ========================================== */
+body .chatbot-toggle-btn {
+  box-sizing: border-box !important;
+  isolation: isolate;
+  overflow: hidden;
+  width: 50px !important;
+  height: 50px !important;
+  padding: 0 !important;
+  border: 1px solid #111 !important;
+  border-radius: 2px !important;
+  background: #fff !important;
+  color: #111 !important;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.1) !important;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition: color 0.35s ease, border-color 0.35s ease, background-color 0.35s ease, box-shadow 0.35s ease, transform 0.2s ease, opacity 0.2s ease !important;
+}
+body.dark-mode .chatbot-toggle-btn {
+  border-color: rgba(255, 255, 255, 0.85) !important;
+  background: #0b0b0b !important;
+  color: #fff !important;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5) !important;
+}
+.chatbot-toggle-btn::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: #111;
+  transform: scaleY(0);
+  transform-origin: bottom;
+  transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+body.dark-mode .chatbot-toggle-btn::before {
+  background: #fff;
+}
+body .chatbot-toggle-btn svg {
+  width: 22px !important;
+  height: 22px !important;
+  position: relative;
+}
+.chatbot-toggle-btn:not(.open):focus-visible,
+.chatbot-toggle-btn:not(.open):active {
+  color: #fff !important;
+  outline: 1px solid currentColor;
+  outline-offset: 3px;
+}
+body.dark-mode .chatbot-toggle-btn:not(.open):focus-visible,
+body.dark-mode .chatbot-toggle-btn:not(.open):active {
+  color: #000 !important;
+}
+.chatbot-toggle-btn:not(.open):focus-visible::before,
+.chatbot-toggle-btn:not(.open):active::before {
+  transform: scaleY(1);
+}
+.chatbot-toggle-btn:not(.open):active {
+  transform: scale(0.95) !important;
+  outline: none;
+}
+@media (hover: hover) {
+  .chatbot-toggle-btn:not(.open):hover {
+    color: #fff !important;
+  }
+  body.dark-mode .chatbot-toggle-btn:not(.open):hover {
+    color: #000 !important;
+  }
+  .chatbot-toggle-btn:not(.open):hover::before {
+    transform: scaleY(1);
+  }
+}
+@media (max-width: 640px) {
+  body .chatbot-toggle-btn {
+    width: 48px !important;
+    height: 48px !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chatbot-toggle-btn::before {
+    transition: none;
+  }
+}
+
+/* Mobilde modal açıkken sohbet butonu içeriğin (ör. Sepete Ekle) üstüne binmesin;
+   sepet ve menü için zaten böyleydi. */
+@media (max-width: 768px) {
+  body:has(.modal-backdrop) .chatbot-container {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+}
+
+/* Hero sayacı, sağ alttaki sohbet butonunun altında kalıyordu: ilerleme çizgilerinin altına alındı */
+.hero-scroll-index {
+  bottom: auto;
+  top: calc(50% + 62px);
+  text-align: right;
+}
+
+/* Sipariş onay ekranındaki "Anladım": varsayılan tarayıcı düğmesi yerine sade metin bağlantısı */
+.order-confirmation > button:not(.close-modal) {
+  margin-top: 14px;
+  padding: 6px 4px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-family: 'Inter', sans-serif;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  opacity: 0.7;
+  cursor: pointer;
+}
+.order-confirmation > button:not(.close-modal):hover {
+  opacity: 1;
 }
