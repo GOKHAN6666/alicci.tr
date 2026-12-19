@@ -209,12 +209,13 @@ function Chatbot({ isOpen, setIsOpen }) {
         aria-label="Sohbeti Aç/Kapat"
       >
         {isOpen ? (
-          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
+          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.25" d="M6.5 6.5l11 11M17.5 6.5l-11 11" />
           </svg>
         ) : (
-          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 10h.01M12 10h.01M16 10h.01M16 10h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+          <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="miter" strokeWidth="1.25" d="M4 5.5h16v10.5h-9.2L6 19.8V16H4z" />
+            <path strokeLinecap="round" strokeWidth="1.25" d="M8 9.2h8M8 12.4h4.6" />
           </svg>
         )}
       </button>
@@ -243,6 +244,20 @@ const getFocusable = (root) =>
   Array.from(root.querySelectorAll(FOCUSABLE_SELECTOR)).filter(
     (el) => el.getClientRects().length > 0 && window.getComputedStyle(el).visibility !== "hidden"
   );
+
+// Hero kaç slayttan oluşuyor (kaydırma hesabı ve sayaç bunu kullanır)
+const HERO_SLIDE_COUNT = 2;
+
+// Manifesto vitrininin ürün sırası: öne çıkanlar önce (en yeni en başta), sonra diğerleri.
+// Hero görseli aynı fotoğrafı tekrar etmesin diye iki yerde de bu fonksiyon kullanılır.
+const getManifestoProducts = (products) => {
+    const withImage = products.filter((p) => Array.isArray(p.image) && p.image[0]);
+    const featuredList = withImage
+        .filter(isFeaturedProduct)
+        .sort((a, b) => (getCreatedTime(b) || 0) - (getCreatedTime(a) || 0));
+    const restList = withImage.filter((p) => !isFeaturedProduct(p));
+    return [...featuredList, ...restList];
+};
 
 const getRecommendedSize = (height, weight, fitPreference) => {
     let baseSize = "M";
@@ -1116,7 +1131,7 @@ function App() {
             const viewportHeight = window.innerHeight || 1;
             const scrollDistance = Math.max(1, section.offsetHeight - viewportHeight);
             const progress = Math.min(1, Math.max(0, -rect.top / scrollDistance));
-            const nextSlide = Math.min(2, Math.floor(progress * 3 + 0.05));
+            const nextSlide = Math.min(HERO_SLIDE_COUNT - 1, Math.floor(progress * HERO_SLIDE_COUNT + 0.05));
 
             setHeroActiveSlide((current) => current === nextSlide ? current : nextSlide);
         };
@@ -3270,9 +3285,15 @@ function App() {
                             });
                         });
 
+                        // Manifesto vitrininde kullanılan fotoğrafları hero'da tekrar etme
+                        const manifestoProducts = getManifestoProducts(products);
+                        const manifestoSrcs = new Set();
+                        if (manifestoProducts[0]) manifestoSrcs.add(manifestoProducts[0].image[0]);
+                        if (manifestoProducts[1]) manifestoSrcs.add(manifestoProducts[1].image[0]);
+                        else if (manifestoProducts[0] && manifestoProducts[0].image[1]) manifestoSrcs.add(manifestoProducts[0].image[1]);
+
                         const firstImage = heroImages[0] || null;
-                        const secondImage = heroImages[1] || firstImage;
-                        const thirdImage = heroImages[2] || firstImage;
+                        const secondImage = heroImages.find((src) => !manifestoSrcs.has(src)) || heroImages[1] || firstImage;
 
                         const slides = [
                             {
@@ -3284,18 +3305,11 @@ function App() {
                                 action: "Koleksiyonu Keşfet",
                             },
                             {
-                                eyebrow: "THE COLLECTION",
-                                title: "Sadelik bir tavırdır.",
-                                text: "Temiz çizgiler, premium dokular ve modern bir siluet.",
-                                image: secondImage,
-                                action: "Ürünleri Gör",
-                            },
-                            {
-                                eyebrow: "ALICCI / ESSENTIALS",
+                                eyebrow: "TEMEL PARÇALAR",
                                 title: "Bugün değil, yıllarca.",
-                                text: "Koleksiyonu keşfet ve kendi stilini oluştur.",
-                                image: thirdImage,
-                                action: "Koleksiyona Git",
+                                text: "Modası geçmeyen, sade parçalar.",
+                                image: secondImage,
+                                action: "Koleksiyonu Keşfet",
                             },
                         ];
 
@@ -3348,18 +3362,18 @@ function App() {
                                 </div>
 
                                 <div className="hero-scroll-bottom">
-                                    <span>SCROLL TO EXPLORE</span>
+                                    <span>KAYDIRARAK KEŞFEDİN</span>
                                     <span className="hero-scroll-line"></span>
                                 </div>
 
                                 <div className="hero-scroll-progress" aria-hidden="true">
-                                    {[0, 1, 2].map((index) => (
+                                    {slides.map((_, index) => (
                                         <span key={index} className={index === heroActiveSlide ? "active" : ""}></span>
                                     ))}
                                 </div>
 
                                 <div className="hero-scroll-index">
-                                    0{heroActiveSlide + 1} <span>/ 03</span>
+                                    0{heroActiveSlide + 1} <span>/ 0{slides.length}</span>
                                 </div>
                             </div>
                         );
@@ -3371,12 +3385,7 @@ function App() {
                     // (birden fazlaysa en yeni eklenen büyük görsele gelir). İşaretli ürün yoksa
                     // varsayılan davranış sürer: ilk iki ürün. Tek ürün işaretliyse küçük görsel
                     // varsayılandan, aynı ürünü tekrar etmeden dolar.
-                    const withImage = products.filter((p) => Array.isArray(p.image) && p.image[0]);
-                    const featuredList = withImage
-                        .filter(isFeaturedProduct)
-                        .sort((a, b) => (getCreatedTime(b) || 0) - (getCreatedTime(a) || 0));
-                    const restList = withImage.filter((p) => !isFeaturedProduct(p));
-                    const pieces = [...featuredList, ...restList].map((p) => ({ src: p.image[0], product: p }));
+                    const pieces = getManifestoProducts(products).map((p) => ({ src: p.image[0], product: p }));
                     if (pieces.length === 0) return null;
                     const big = pieces[0];
                     let small = pieces.length > 1 ? pieces[1] : null;
@@ -3393,7 +3402,7 @@ function App() {
                         <section id="manifesto" className="ed-manifesto" aria-label="ALICCI">
                             <div className="ed-grid">
                                 <div className="ed-copy">
-                                    <div className="ed-eyebrow" data-reveal="">N° 01 — Sessiz Lüks</div>
+                                    <div className="ed-eyebrow" data-reveal="">N° 01 — Manifesto</div>
                                     <h2 className="ed-title" data-reveal="mask">
                                         <span className="ed-line"><span style={{ "--l": 0 }}>Sadelik</span></span>{" "}
                                         <span className="ed-line"><span style={{ "--l": 1 }}>bir tavırdır.</span></span>
@@ -3926,7 +3935,6 @@ function App() {
                                         src={selectedProduct.image ? selectedProduct.image[currentModalImageIndex] : "/logo.png"} 
                                         alt={selectedProduct.name} 
                                         className="product-modal-image zoomable-image animate-fadeIn" 
-                                        style={{ maxHeight: '60vh', width: 'auto', maxWidth: '100%', objectFit: 'contain' }} 
                                         loading="lazy"
                                     />
                                     
@@ -3939,7 +3947,7 @@ function App() {
                                                 onClick={prevModalImage}
                                                 aria-label="Önceki Görsel"
                                             >
-                                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round">
                                                     <polyline points="15 18 9 12 15 6"></polyline>
                                                 </svg>
                                             </button>
@@ -3951,7 +3959,7 @@ function App() {
                                                 onClick={nextModalImage}
                                                 aria-label="Sonraki Görsel"
                                             >
-                                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round">
                                                     <polyline points="9 18 15 12 9 6"></polyline>
                                                 </svg>
                                             </button>
