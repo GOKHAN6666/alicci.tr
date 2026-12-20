@@ -7732,3 +7732,35 @@ body.dark-mode .chatbot-toggle-btn:not(.open):active {
 .order-confirmation > button:not(.close-modal):hover {
   opacity: 1;
 }
+
+/* Güven satırları: ürün detayı ve sepet */
+.pm-assurance {
+  margin: -8px 0 18px;
+  font-family: 'Inter', sans-serif;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  line-height: 1.5;
+  text-align: center;
+  opacity: 0.65;
+}
+.checkout-note {
+  margin: 10px 0 0;
+  font-family: 'Inter', sans-serif;
+  font-size: 11px;
+  line-height: 1.5;
+  text-align: center;
+  opacity: 0.6;
+}
+
+/* Masaüstü sepetinde ara toplam özeti gizli olduğu için kargo bilgisi ayrı satır; mobilde özet satırı gösterir */
+.cart-shipping-note {
+  margin: 4px 0 14px;
+  font-family: 'Inter', sans-serif;
+  font-size: 12px;
+  opacity: 0.65;
+}
+@media (max-width: 768px) {
+  .cart-shipping-note {
+    display: none;
+  }
+}
