@@ -539,7 +539,7 @@ const ShopIcons = {
 // ==========================================
 // ÜRÜN KARTI: görsel geçişi, favori, stok durumu, beden özeti
 // ==========================================
-const ProductCard = ({ product, openProductModal, closeCart, isFavorite = false, onToggleFavorite, variant = "grid", index = 0 }) => {
+const ProductCard = ({ product, openProductModal, closeCart, isFavorite = false, onToggleFavorite, variant = "grid", index = 0, number }) => {
     const [activeImage, setActiveImage] = useState(0);
 
     const handleClick = () => {
@@ -605,7 +605,7 @@ const ProductCard = ({ product, openProductModal, closeCart, isFavorite = false,
                 )}
 
                 <div className="pc-peek" aria-hidden="true">
-                    <span className="pc-peek-no">N° {String(index + 1).padStart(2, "0")}</span>
+                    <span className="pc-peek-no">N° {String(number || index + 1).padStart(2, "0")}</span>
                     <span className="pc-peek-cta">İncele →</span>
                 </div>
 
@@ -624,10 +624,12 @@ const ProductCard = ({ product, openProductModal, closeCart, isFavorite = false,
                 </button>
                 <div className="pc-meta">
                     <span className="pc-price">{product.price} TL</span>
-                    <span className={`pc-stock pc-stock--${stock.key}`}>
-                        <span className="pc-stock-dot" aria-hidden="true" />
-                        {stock.label}
-                    </span>
+                    {stock.key !== "in" && (
+                        <span className={`pc-stock pc-stock--${stock.key}`}>
+                            <span className="pc-stock-dot" aria-hidden="true" />
+                            {stock.label}
+                        </span>
+                    )}
                 </div>
                 <div className="pc-sizes">
                     {sizes.map((size) => {
@@ -869,6 +871,9 @@ function App() {
     const normalizedQuery = normalizeText(searchQuery);
 
     // Arama + filtre + sıralama tek geçişte
+    // Ürünün kararlı N° numarası: filtre veya sıralama değişse de aynı kalır
+    const productNo = (item) => String(products.findIndex((x) => x.id === item.id) + 1).padStart(2, "0");
+
     const visibleProducts = useMemo(() => {
         const times = products.map(getCreatedTime);
         const hasDates = times.some((t) => t !== null);
@@ -3239,6 +3244,10 @@ function App() {
                                     <span>&minus;{formatTL(discountAmount)} TL</span>
                                 </div>
                             )}
+                            <div className="cp-row">
+                                <span>Kargo</span>
+                                <span>Ücretsiz</span>
+                            </div>
                             <div className="cp-row cp-row--total">
                                 <span>Ödenecek Tutar</span>
                                 <span>{formatTL(payable)} TL</span>
@@ -3247,16 +3256,20 @@ function App() {
                     );
                 })()}
                 {cartItems.length > 0 && (
+                    <>
                     <div className="total">
                         Toplam: {getTotalPrice()} TL 
                         {discount > 0 && <span className="discount-label"> (%{(discount * 100)} İndirim Uygulandı)</span>}
                     </div>
+                    <p className="cart-shipping-note">Kargo ücretsizdir.</p>
+                    </>
                 )}
                 {cartItems.length > 0 && (
                     <>
                         <button onClick={handleShopierCheckout} disabled={isShopierLoading}>
                             {isShopierLoading ? "Yönlendiriliyor..." : "Kartla Öde (Shopier)"}
                         </button>
+                        <p className="checkout-note">Kartla ödeme, Shopier'ın güvenli ödeme sayfasında tamamlanır.</p>
                         <button className="secondary-checkout-btn" onClick={() => {
                             closeCart();
                             setShowOrderOptionsModal(true);
@@ -3435,7 +3448,7 @@ function App() {
                                     >
                                         <img src={big.src} alt={big.product.name} loading="lazy" decoding="async" draggable="false" />
                                     </button>
-                                    {caption(big, "01")}
+                                    {caption(big, productNo(big.product))}
                                 </figure>
 
                                 {small && (
@@ -3448,7 +3461,7 @@ function App() {
                                         >
                                             <img src={small.src} alt={small.product.name} loading="lazy" decoding="async" draggable="false" />
                                         </button>
-                                        {caption(small, "02")}
+                                        {caption(small, productNo(small.product))}
                                     </figure>
                                 )}
                             </div>
@@ -3582,6 +3595,7 @@ function App() {
                                         key={product.id}
                                         product={product}
                                         index={i}
+                                        number={productNo(product)}
                                         openProductModal={openProductModal}
                                         closeCart={closeCart}
                                         isFavorite={favoriteIds.includes(String(product.id))}
@@ -3606,6 +3620,7 @@ function App() {
                                         key={product.id}
                                         product={product}
                                         index={i}
+                                        number={productNo(product)}
                                         openProductModal={openProductModal}
                                         closeCart={closeCart}
                                         isFavorite={true}
@@ -3643,7 +3658,7 @@ function App() {
                     {isLoadingTestimonials && <p style={{ textAlign: 'center', opacity: 0.6 }}>Yükleniyor...</p>}
 
                     {!isLoadingTestimonials && siteTestimonials.length === 0 && (
-                        <p style={{ textAlign: 'center', opacity: 0.6 }}>Henüz onaylanmış bir değerlendirme yok.</p>
+                        <p style={{ textAlign: 'center', opacity: 0.6 }}>İlk değerlendirmeyi siz paylaşın.</p>
                     )}
 
                     <div className="testimonials-grid">
@@ -3735,7 +3750,7 @@ function App() {
                     <div className="footer-column">
                         <h4>ALICCI</h4>
                         <p>Zamansız sokak modası ve lüks giyim anlayışını premium %100 pamuklu kumaşlarla birleştiriyoruz.</p>
-                        <p style={{ marginTop: '15px', opacity: 0.7 }}>📍 Agahefendi Mah. 2504sk. Sorgun / Yozgat</p>
+                        <p style={{ marginTop: '15px', opacity: 0.7 }}>Agahefendi Mah. 2504sk. Sorgun / Yozgat</p>
                     </div>
 
                     {/* Kolon 2: Müşteri Hizmetleri & Kısayollar */}
@@ -3765,7 +3780,7 @@ function App() {
                         <p><strong>Telefon:</strong> <a href={`tel:${WHATSAPP_NUMBER}`} style={{ color: '#aaa', textDecoration: 'none' }}>{STORE_PHONE}</a></p>
                         <p><strong>E-posta:</strong> <a href={`mailto:${STORE_EMAIL}`} style={{ color: '#aaa', textDecoration: 'none' }}>{STORE_EMAIL}</a></p>
                         <p><strong>Sosyal:</strong> <a href={`https://www.instagram.com/${INSTAGRAM_USERNAME}`} target="_blank" rel="noopener noreferrer" style={{ color: '#fff', textDecoration: 'underline' }}>@{INSTAGRAM_USERNAME}</a></p>
-                        <p style={{ fontSize: '11px', marginTop: '10px', color: '#777' }}>7/24 aktif canlı destek.</p>
+                        <p style={{ fontSize: '11px', marginTop: '10px', color: '#777' }}>Destek Asistanı 7/24 yanıt verir.</p>
                     </div>
 
                 </div>
@@ -3776,7 +3791,7 @@ function App() {
 
                 <div className="footer-bottom">
                     <p>&copy; 2026 ALICCI. Tüm Hakları Saklıdır.</p>
-                    <p style={{ fontSize: '11px', opacity: 0.6 }}>256-bit SSL Güvenli Ödeme Altyapısı</p>
+                    <p style={{ fontSize: '11px', opacity: 0.6 }}>Kartlı ödemeler Shopier'ın güvenli ödeme sayfasında alınır.</p>
                 </div>
             </footer>
 
@@ -3858,7 +3873,7 @@ function App() {
                                     <h3>1. KİŞİSEL VERİLERİN KORUNMASI</h3>
                                     <p>ALICCI olarak kişisel verilerinizin güvenliğine yüksek önem veriyoruz. 6698 sayılı KVKK kapsamında, alışveriş yaparken paylaştığınız ad, soyad, e-posta, teslimat adresi ve telefon numaranız yalnızca siparişinizin tamamlanması amacıyla işlenir.</p>
 
-                                    <h3>2. ÖDEME GÜVENLİĞİ (256-BIT SSL)</h3>
+                                    <h3>2. ÖDEME GÜVENLİĞİ</h3>
                                     <p>Kredi kartı bilgileriniz hiçbir şekilde ALICCI sunucularında saklanmaz. Ödeme işlemleri doğrudan Shopier altyapısı üzerinden bankanızla sizin aranızda gerçekleşir.</p>
 
                                     <h3>3. ÇEREZ (COOKIE) KULLANIMI</h3>
@@ -3904,13 +3919,13 @@ function App() {
                                     <p>Sorularınız, iş birlikleri veya sipariş desteği için aşağıdaki iletişim kanallarından bize ulaşabilirsiniz:</p>
                                     
                                     <h3>AÇIK ADRES</h3>
-                                    <p>📍 {STORE_ADDRESS}</p>
+                                    <p>{STORE_ADDRESS}</p>
 
                                     <h3>E-POSTA ADRESİ</h3>
-                                    <p>✉️ {STORE_EMAIL}</p>
+                                    <p>{STORE_EMAIL}</p>
 
                                     <h3>MÜŞTERİ HİZMETLERİ & WHATSAPP</h3>
-                                    <p>📞 {STORE_PHONE}</p>
+                                    <p>{STORE_PHONE}</p>
 
                                    
                                     <div style={{ marginTop: '20px' }}>
@@ -4055,9 +4070,13 @@ function App() {
                                             ? "TÜKENDİ" 
                                             : selectedSize && selectedProduct.sold_out_sizes?.includes(selectedSize)
                                                 ? "Seçilen Beden Tükendi"
-                                                : "Sepete Ekle"
+                                                : !selectedSize
+                                            ? "Önce Beden Seçin"
+                                            : "Sepete Ekle"
                                         }
                                     </button>
+
+                                    <p className="pm-assurance">Ücretsiz kargo · 14 gün içinde iade · İade masrafı sizden alınmaz</p>
 
                                     <div 
                                         className="size-disclaimer" 
