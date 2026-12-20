@@ -48,7 +48,7 @@ function Chatbot({ isOpen, setIsOpen }) {
     }
 
     if (text.includes('kargo') || text.includes('teslimat') || text.includes('nerede')) {
-      return 'Sipariş durumunuzu öğrenmek için **ALC-XXXXXX** formatındaki sipariş kodunuzu buraya yazabilir veya üst menüdeki "Kargo Takip" ekranını kullanabilirsiniz.';
+      return 'Sipariş durumunuzu öğrenmek için **ALC-XXXXXX** formatındaki sipariş kodunuzu buraya yazabilir veya üst menüdeki "Kargo Takip" ekranını kullanabilirsiniz. Siparişinizin size gönderimi ücretsizdir; siparişler onaydan sonra 24-48 saat içinde kargoya verilir.';
     }
 
     if (text.includes('beden') || text.includes('kalıp') || text.includes('boy')) {
@@ -56,7 +56,7 @@ function Chatbot({ isOpen, setIsOpen }) {
     }
 
     if (text.includes('iade') || text.includes('değişim') || text.includes('iptal')) {
-      return 'Teslim aldığınız ürünleri **14 gün** içerisinde ücretsiz iade edebilir veya beden değişimi talep edebilirsiniz. Ürünün kullanılmamış olması gerekmektedir.';
+      return 'Teslim aldığınız ürünler için **14 gün** içerisinde cayma hakkınızı kullanabilir veya beden değişimi talep edebilirsiniz. İade kargo masrafı sizden alınmaz. Ürünün kullanılmamış olması gerekmektedir.';
     }
 
     if (text.includes('kumaş') || text.includes('kalite') || text.includes('yıkama')) {
@@ -1045,6 +1045,11 @@ function App() {
     const STORE_EMAIL = "alicci.tr@gmail.com";
     const STORE_PHONE = "+90 551 190 31 18";
     const STORE_ADDRESS = "Agahefendi Mah. 2054 sk. Sorgun / Yozgat, Türkiye";
+    // TEYİT GEREKLİ: İade için ön bilgilendirmede belirtilecek taşıyıcı (kargo firması). Boşsa metinlerde taşıyıcı adı gösterilmez.
+    const RETURN_CARRIER_NAME = "";
+    // TEYİT GEREKLİ: Vergi dairesi ve vergi numarası. Boşsa sözleşmede gösterilmez.
+    const STORE_TAX_OFFICE = "";
+    const STORE_TAX_NUMBER = "";
 
     // AI Chatbot Açma/Kapama ve Diğer Modalları Temizleme Yönetimi
     const toggleChatbot = (explicitState) => {
@@ -2064,7 +2069,6 @@ function App() {
     return (
         <>
             <BrandLoader ready={!isLoading} />
-            <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
 
             <style>{`
                 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
@@ -3103,8 +3107,8 @@ function App() {
 
             <div className="marquee-wrapper" aria-hidden="true">
                 <div className="marquee-track">
-                    <span>LIMITED DROP • TIMELESS PIECES • %100 PREMIUM COTTON • SHIPPED IN 24H • DISCOVER THE ART OF STREETWEAR • ALICCI • LIMITED DROP • TIMELESS PIECES • %100 PREMIUM COTTON • SHIPPED IN 24H • DISCOVER THE ART OF STREETWEAR • ALICCI •</span>
-                    <span>LIMITED DROP • TIMELESS PIECES • %100 PREMIUM COTTON • SHIPPED IN 24H • DISCOVER THE ART OF STREETWEAR • ALICCI • LIMITED DROP • TIMELESS PIECES • %100 PREMIUM COTTON • SHIPPED IN 24H • DISCOVER THE ART OF STREETWEAR • ALICCI •</span>
+                    <span>LIMITED DROP • TIMELESS PIECES • %100 PREMIUM COTTON • FREE SHIPPING • DISCOVER THE ART OF STREETWEAR • ALICCI • LIMITED DROP • TIMELESS PIECES • %100 PREMIUM COTTON • FREE SHIPPING • DISCOVER THE ART OF STREETWEAR • ALICCI •</span>
+                    <span>LIMITED DROP • TIMELESS PIECES • %100 PREMIUM COTTON • FREE SHIPPING • DISCOVER THE ART OF STREETWEAR • ALICCI • LIMITED DROP • TIMELESS PIECES • %100 PREMIUM COTTON • FREE SHIPPING • DISCOVER THE ART OF STREETWEAR • ALICCI •</span>
                 </div>
             </div>
 
@@ -3822,22 +3826,24 @@ function App() {
                                 </h2>
                                 <div className="legal-modal-body">
                                     <h3>1. TARAFLAR</h3>
-                                    <p>İşbu Sözleşme, <strong>ALICCI Tekstil & Moda</strong> (Satıcı) ile alicci.com adresi üzerinden sipariş oluşturan Müşteri (Alıcı) arasında kurulmuştur.</p>
+                                    <p>İşbu Sözleşme, <strong>ALICCI Tekstil & Moda</strong> (Satıcı) ile alicci-tr.vercel.app adresi üzerinden sipariş oluşturan Müşteri (Alıcı) arasında kurulmuştur.</p>
 
                                     <h3>2. SATICI BİLGİLERİ</h3>
-                                    <p><strong>Unvan:</strong> ALICCI_Apparel</p>
+                                    <p><strong>Unvan:</strong> ALICCI Tekstil & Moda</p>
                                     <p><strong>Adres:</strong> {STORE_ADDRESS}</p>
                                     <p><strong>E-Posta:</strong> {STORE_EMAIL}</p>
                                     <p><strong>Telefon:</strong> {STORE_PHONE}</p>
+                                    {STORE_TAX_OFFICE && <p><strong>Vergi Dairesi:</strong> {STORE_TAX_OFFICE}</p>}
+                                    {STORE_TAX_NUMBER && <p><strong>Vergi Numarası:</strong> {STORE_TAX_NUMBER}</p>}
 
                                     <h3>3. KONU</h3>
                                     <p>İşbu sözleşmenin konusu, ALICI'nın SATICI'ya ait web sitesinden elektronik ortamda siparişini yaptığı ürünün satışı ve teslimi ile ilgili 6502 sayılı Tüketicinin Korunması Hakkında Kanun hükümleri gereğince tarafların hak ve yükümlülüklerinin saptanmasıdır.</p>
 
                                     <h3>4. TESLİMAT VE SEVKİYAT</h3>
-                                    <p>Sipariş edilen ürünler, onay aşamasından sonra en geç 24-48 saat içerisinde anlaşmalı kargo şirketine teslim edilir. Kargo takip bilgileri kullanıcıya SMS veya E-posta yoluyla iletilir.</p>
+                                    <p>Sipariş edilen ürünler, onay aşamasından sonra en geç 24-48 saat içerisinde anlaşmalı kargo şirketine teslim edilir. Sipariş durumunuzu sitemizdeki Kargo Takip bölümünden sipariş kodunuzla sorgulayabilirsiniz. Siparişin size gönderimi (ilk gönderim) için kargo ücreti alınmaz; bu ücret ALICCI tarafından karşılanır.</p>
 
                                     <h3>5. CAYMA HAKKI</h3>
-                                    <p>ALICI, sözleşme konusu ürünün kendisine veya gösterdiği adresteki kişi/kuruluşa tesliminden itibaren <strong>7 (yedi) gün</strong> içinde hiçbir hukuki ve cezai sorumluluk üstlenmeksizin cayma hakkını kullanabilir.</p>
+                                    <p>ALICI, sözleşme konusu ürünün kendisine veya gösterdiği adresteki kişi/kuruluşa tesliminden itibaren <strong>14 (on dört) gün</strong> içinde hiçbir hukuki ve cezai sorumluluk üstlenmeksizin cayma hakkını kullanabilir. Cayma hakkı kapsamındaki iade kargo masrafı alıcıdan talep edilmez; iade kargosuna ilişkin bilgiler İade &amp; Değişim Koşulları bölümünde yer almaktadır.</p>
                                 </div>
                             </div>
                         )}
@@ -3869,7 +3875,7 @@ function App() {
                                 </h2>
                                 <div className="legal-modal-body">
                                     <h3>1. İADE ŞARTLARI</h3>
-                                    <p>ALICCI'dan satın aldığınız ürünleri, teslimat tarihinden itibaren <strong>7 gün</strong> içerisinde sebep göstermeksizin iade edebilir veya beden değişimi yapabilirsiniz.</p>
+                                    <p>ALICCI'dan satın aldığınız ürünleri, teslimat tarihinden itibaren <strong>14 gün</strong> içerisinde sebep göstermeksizin iade edebilir veya beden değişimi yapabilirsiniz.</p>
 
                                     <h3>2. İADE KOŞULLARI</h3>
                                     <p>• İade edilecek ürünlerin kullanılmamış, yıkanmamış, etiketi sökülmemiş ve tekrar satılabilir özelliğini kaybetmemiş olması gerekmektedir.</p>
@@ -3878,8 +3884,12 @@ function App() {
                                     <h3>3. İADE SÜRECİ</h3>
                                     <p>İade talebinizi web sitemizdeki İletişim sayfasından veya WhatsApp Destek hattımızdan bize bildirebilirsiniz. Tarafınıza iletilecek iade kargo kodu ile ürünü geri gönderebilirsiniz.</p>
 
-                                    <h3>4. ÜCRET İADESİ</h3>
-                                    <p>İade edilen ürün depomuza ulaşıp kontrol edildikten sonra 3 iş günü içerisinde ücret iadesi bankanıza aktarılır. Banka prosedürlerine bağlı olarak hesabınıza yansıması 2-5 gün sürebilir.</p>
+                                    <h3>4. İADE KARGOSU</h3>
+                                    <p>Cayma hakkı kapsamındaki iadelerde kargo masrafı sizden alınmaz; bu masraf ALICCI tarafından karşılanır.{RETURN_CARRIER_NAME ? ` İade için belirlenen taşıyıcı: ${RETURN_CARRIER_NAME}.` : ""}</p>
+                                    {RETURN_CARRIER_NAME && <p>Belirtilen taşıyıcının bulunduğunuz yerde şubesi bulunmuyorsa, iade edilecek ürünün sizden alınması ilave bir masraf talep edilmeksizin ALICCI tarafından sağlanır.</p>}
+
+                                    <h3>5. ÜCRET İADESİ</h3>
+                                    <p>ALICCI, cayma hakkına konu ürünün iade için belirlenen taşıyıcıya teslim edildiği tarihten itibaren on dört gün içinde, tahsil ettiği tüm ödemeleri iade eder. Ödemenin hesabınıza yansıma süresi bankanızın işlem sürelerine göre değişebilir.</p>
                                 </div>
                             </div>
                         )}
